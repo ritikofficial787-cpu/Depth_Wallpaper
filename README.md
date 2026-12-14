@@ -67,15 +67,15 @@ Tilting the device drives smooth spring-damped gyroscope and accelerometer physi
 
 ### Option 1: Install Android APK
 
-Download the latest APK directly from the **Releases** page of this repository and install it on Android.
+Download the latest APK directly from the [Releases](https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases) page of this repository (or build from source below) and install it on Android.
 
 ### Option 2: Clone Full Source & Build
 
 Standard Git is used without Git LFS quotas, so anyone can clone the complete repository cleanly:
 
 ```bash
-git clone https://github.com/Ritik-Singh/DEPTH-3D-Parallax-Wallpapers.git
-cd DEPTH-3D-Parallax-Wallpapers
+git clone https://github.com/ritikofficial787-cpu/Depth_Wallpaper.git
+cd Depth_Wallpaper
 flutter pub get
 flutter build apk --release
 ```
