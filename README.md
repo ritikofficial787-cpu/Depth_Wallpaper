@@ -3,11 +3,11 @@
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Android-Download%20APK%20v1.0.0-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"/>
-  <img src="https://img.shields.io/badge/Wallpapers-263%20Offline-38BDF8?style=for-the-badge" alt="263 Offline Wallpapers"/>
-  <img src="https://img.shields.io/badge/Resolution-Full%20HD%2B%204x%20SR-6366F1?style=for-the-badge" alt="Full HD+"/>
-  <img src="https://img.shields.io/badge/Engine-Flutter%20GLSL%20%2B%20Kotlin%20GLES-0EA5E9?style=for-the-badge" alt="Engine"/>
-  <img src="https://img.shields.io/badge/Internet-Not%20Required-1E293B?style=for-the-badge" alt="No Internet Required"/>
+  <img src="https://img.shields.io/badge/Android-Download%20APK%20v1.0.0-475569?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"/>
+  <img src="https://img.shields.io/badge/Wallpapers-263%20Offline-64748B?style=for-the-badge" alt="263 Offline Wallpapers"/>
+  <img src="https://img.shields.io/badge/Resolution-Full%20HD%2B%204x%20SR-334155?style=for-the-badge" alt="Full HD+"/>
+  <img src="https://img.shields.io/badge/Engine-Flutter%20GLSL%20%2B%20Kotlin%20GLES-1E293B?style=for-the-badge" alt="Engine"/>
+  <img src="https://img.shields.io/badge/Internet-Not%20Required-0F172A?style=for-the-badge" alt="No Internet Required"/>
 </p>
 
 <div align="center">
@@ -82,7 +82,7 @@ All **263** processed 3D wallpapers, depth maps, and layers are bundled directly
 
 <p>
   <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-Android%20(263%20Offline%20Wallpapers)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
+    <img src="https://img.shields.io/badge/Download%20APK-Android%20(263%20Offline%20Wallpapers)-475569?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
   </a>
 </p>
 
