@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 78" width="440" height="78" role="img" aria-label="Download DEPTH APK for Android">
+  <defs>
+    <linearGradient id="btnBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F1B16"/>
+      <stop offset="100%" stop-color="#0C1322"/>
+    </linearGradient>
+    <linearGradient id="shimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3DDC84" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#3DDC84" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="btnClip">
+      <rect x="2" y="2" width="436" height="74" rx="14"/>
+    </clipPath>
+  </defs>
+
+  <rect x="2" y="2" width="436" height="74" rx="14" fill="url(#btnBg)" stroke="#3DDC84" stroke-width="1.8" stroke-opacity="0.75"/>
+
+  <g clip-path="url(#btnClip)">
+    <rect x="-180" y="2" width="180" height="3" fill="url(#shimmer)">
+      <animate attributeName="x" values="-180;440" dur="3.0s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- Crisp Vector Android Logo -->
+  <g transform="translate(26, 20)" fill="#3DDC84">
+    <!-- Left and Right Antennas -->
+    <line x1="11.5" y1="8" x2="7" y2="1.5" stroke="#3DDC84" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="28.5" y1="8" x2="33" y2="1.5" stroke="#3DDC84" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- Dome Head -->
+    <path d="M5 24 C5 13 11.5 7 20 7 C28.5 7 35 13 35 24 Z"/>
+    <!-- Eyes -->
+    <circle cx="14" cy="16.5" r="2.1" fill="#0B1418"/>
+    <circle cx="26" cy="16.5" r="2.1" fill="#0B1418"/>
+    <!-- Download Indicator Bar -->
+    <rect x="7" y="28" width="26" height="3.2" rx="1.6" fill="#3DDC84" opacity="0.85">
+      <animate attributeName="opacity" values="0.9;0.45;0.9" dur="2.2s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- Button Typography -->
+  <text x="84" y="34" fill="#F8FAFC" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" letter-spacing="0.8">DOWNLOAD FOR ANDROID</text>
+  <text x="84" y="55" fill="#7DD3FC" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="0.4">v1.0.0 APK  |  263 Offline Wallpapers  |  No Internet Needed</text>
+</svg>

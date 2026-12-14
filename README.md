@@ -3,13 +3,24 @@
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Wallpapers-263%20Curated-38BDF8?style=for-the-badge" alt="263 Wallpapers"/>
+  <img src="https://img.shields.io/badge/Android-Download%20APK%20v1.0.0-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"/>
+  <img src="https://img.shields.io/badge/Wallpapers-263%20Offline-38BDF8?style=for-the-badge" alt="263 Offline Wallpapers"/>
   <img src="https://img.shields.io/badge/Resolution-Full%20HD%2B%204x%20SR-6366F1?style=for-the-badge" alt="Full HD+"/>
   <img src="https://img.shields.io/badge/Engine-Flutter%20GLSL%20%2B%20Kotlin%20GLES-0EA5E9?style=for-the-badge" alt="Engine"/>
-  <img src="https://img.shields.io/badge/Architecture-100%25%20Offline-1E293B?style=for-the-badge" alt="100% Offline"/>
+  <img src="https://img.shields.io/badge/Internet-Not%20Required-1E293B?style=for-the-badge" alt="No Internet Required"/>
 </p>
 
-**DEPTH** is an offline Android Flutter 3D parallax wallpaper application powered by local depth estimation, multi-layer texture synthesis, custom GLSL depth warping, and a native Kotlin OpenGL ES 2.0 `WallpaperService` so parallax depth remains active directly on the Android Home Screen even when the app is closed.
+<div align="center">
+  <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">
+    <img src="docs/media/download_android.svg" alt="Download DEPTH v1.0.0 APK for Android (263 Offline Wallpapers)"/>
+  </a>
+  <br/>
+  <sub>Direct APK Download (<a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">app-release.apk</a>)  |  Includes 263 Offline 3D Wallpapers  |  No Internet Connection Needed</sub>
+</div>
+
+<br/>
+
+**DEPTH** is a completely offline Android Flutter 3D parallax wallpaper application with **263 built-in offline wallpapers** - it does **not** require an internet connection to browse, preview, or apply wallpapers. Powered by local depth estimation, multi-layer texture synthesis, custom GLSL depth warping, and a native Kotlin OpenGL ES 2.0 `WallpaperService`, 3D parallax continues running on your Android Home Screen even when the app is closed.
 
 <div align="center">
   <img src="docs/media/depth_divider.svg" alt="" width="100%"/>
@@ -65,9 +76,18 @@ Tilting the device drives smooth spring-damped gyroscope and accelerometer physi
 
 ## Download & Installation
 
-### Option 1: Install Android APK
+### Option 1: Direct Android APK Download (263 Offline Wallpapers)
 
-Download the latest APK directly from the [Releases](https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases) page of this repository (or build from source below) and install it on Android.
+All **263** processed 3D wallpapers, depth maps, and layers are bundled directly inside the APK so the app works completely offline without an internet connection:
+
+<p>
+  <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-Android%20(263%20Offline%20Wallpapers)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
+  </a>
+</p>
+
+- **Direct APK Link**: [`https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk`](https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk)
+- Tap the Android download button above on your phone to download `app-release.apk`, open it, and confirm installation. Once installed, every wallpaper runs 100% offline with zero internet required.
 
 ### Option 2: Clone Full Source & Build
 
