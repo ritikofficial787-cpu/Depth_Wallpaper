@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 10" width="1200" height="10" role="img" aria-label="Divider">
+  <defs>
+    <linearGradient id="pulse" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="4" width="1200" height="2" fill="#1E293B"/>
+  <rect x="-320" y="3" width="320" height="4" rx="2" fill="url(#pulse)">
+    <animate attributeName="x" values="-320;1200" dur="3.4s" repeatCount="indefinite"/>
+  </rect>
+</svg>

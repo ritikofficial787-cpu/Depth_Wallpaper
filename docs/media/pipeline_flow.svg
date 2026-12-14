@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 170" width="1200" height="170" role="img" aria-label="DEPTH Processing Pipeline Flow">
+  <rect x="2" y="2" width="1196" height="166" rx="14" fill="#0A0F1A" stroke="#1E293B" stroke-width="1.5"/>
+
+  <!-- Connectors with animated dash signals -->
+  <g stroke="#1E293B" stroke-width="3" fill="none">
+    <line x1="216" y1="85" x2="262" y2="85"/>
+    <line x1="456" y1="85" x2="502" y2="85"/>
+    <line x1="696" y1="85" x2="742" y2="85"/>
+    <line x1="936" y1="85" x2="982" y2="85"/>
+  </g>
+  <g stroke="#38BDF8" stroke-width="3" stroke-dasharray="10 14" stroke-linecap="round" fill="none">
+    <line x1="216" y1="85" x2="262" y2="85">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.1s" repeatCount="indefinite"/>
+    </line>
+    <line x1="456" y1="85" x2="502" y2="85">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.1s" repeatCount="indefinite"/>
+    </line>
+    <line x1="696" y1="85" x2="742" y2="85">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.1s" repeatCount="indefinite"/>
+    </line>
+    <line x1="936" y1="85" x2="982" y2="85">
+      <animate attributeName="stroke-dashoffset" values="24;0" dur="1.1s" repeatCount="indefinite"/>
+    </line>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <!-- Stage 1 -->
+    <rect x="22" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
+    <text x="36" y="60" fill="#38BDF8" font-size="11" font-weight="700" letter-spacing="1.4">01 / INGEST</text>
+    <text x="36" y="84" fill="#F8FAFC" font-size="15" font-weight="700">286 Source Assets</text>
+    <text x="36" y="106" fill="#94A3B8" font-size="12">SHA-256 &amp; perceptual</text>
+    <text x="36" y="122" fill="#94A3B8" font-size="12">dedup -> 263 unique</text>
+
+    <!-- Stage 2 -->
+    <rect x="262" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
+    <text x="276" y="60" fill="#38BDF8" font-size="11" font-weight="700" letter-spacing="1.4">02 / ENHANCE</text>
+    <text x="276" y="84" fill="#F8FAFC" font-size="15" font-weight="700">Real-ESRGAN x4v3</text>
+    <text x="276" y="106" fill="#94A3B8" font-size="12">ONNX 4x upscaling +</text>
+    <text x="276" y="122" fill="#94A3B8" font-size="12">watermark/border fix</text>
+
+    <!-- Stage 3 -->
+    <rect x="502" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
+    <text x="516" y="60" fill="#818CF8" font-size="11" font-weight="700" letter-spacing="1.4">03 / DEPTH</text>
+    <text x="516" y="84" fill="#F8FAFC" font-size="15" font-weight="700">Depth Anything V2</text>
+    <text x="516" y="106" fill="#94A3B8" font-size="12">Guided filter, OLED &amp;</text>
+    <text x="516" y="122" fill="#94A3B8" font-size="12">vignette inversion repair</text>
+
+    <!-- Stage 4 -->
+    <rect x="742" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
+    <text x="756" y="60" fill="#A78BFA" font-size="11" font-weight="700" letter-spacing="1.4">04 / LAYERS</text>
+    <text x="756" y="84" fill="#F8FAFC" font-size="15" font-weight="700">BG / MID / FG Split</text>
+    <text x="756" y="106" fill="#94A3B8" font-size="12">Guard-eroded separation</text>
+    <text x="756" y="122" fill="#94A3B8" font-size="12">+ texture BG synthesis</text>
+
+    <!-- Stage 5 -->
+    <rect x="982" y="34" width="196" height="102" rx="10" fill="#111827" stroke="#38BDF8" stroke-opacity="0.7"/>
+    <text x="996" y="60" fill="#22C55E" font-size="11" font-weight="700" letter-spacing="1.4">05 / RENDER</text>
+    <text x="996" y="84" fill="#F8FAFC" font-size="15" font-weight="700">GLSL &amp; Kotlin GLES</text>
+    <text x="996" y="106" fill="#94A3B8" font-size="12">60fps app preview +</text>
+    <text x="996" y="122" fill="#94A3B8" font-size="12">Android Live Wallpaper</text>
+  </g>
+</svg>

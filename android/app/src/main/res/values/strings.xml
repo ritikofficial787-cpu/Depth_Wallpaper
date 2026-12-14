@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DEPTH</string>
+    <string name="depth_wallpaper_description">Real-time multi-layer 3D depth parallax wallpaper powered by device tilt.</string>
+</resources>
