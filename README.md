@@ -3,7 +3,7 @@
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Android-Download%20APK%20v1.1.0-475569?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"/>
+  <img src="https://img.shields.io/badge/Android-Download%20APK%20v1.0.0-475569?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"/>
   <img src="https://img.shields.io/badge/Catalog-406%20Wallpapers-64748B?style=for-the-badge" alt="406 Wallpapers"/>
   <img src="https://img.shields.io/badge/Live%20Video-88%20Looping%20MP4-334155?style=for-the-badge" alt="88 Live MP4 Wallpapers"/>
   <img src="https://img.shields.io/badge/Engine-Flutter%20GLSL%20%2B%20Kotlin%20GLES-1E293B?style=for-the-badge" alt="Engine"/>
@@ -11,11 +11,11 @@
 </p>
 
 <div align="center">
-  <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">
-    <img src="docs/media/download_android.svg" alt="Download DEPTH v1.1.0 APK for Android (406 3D & Live Wallpapers)"/>
+  <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">
+    <img src="docs/media/download_android.svg" alt="Download DEPTH v1.0.0 APK for Android (406 3D & Live Wallpapers)"/>
   </a>
   <br/>
-  <sub>Direct Android APK Download (<a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">app-release.apk</a>, 48.4 MB)  |  318 Full HD+ 3D Parallax + 88 Looping Live MP4s  |  Online CDN with Persistent Disk Cache</sub>
+  <sub>Direct Android APK Download (<a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">app-release.apk</a>, 48.4 MB)  |  318 Full HD+ 3D Parallax + 88 Looping Live MP4s  |  Online CDN with Persistent Disk Cache</sub>
 </div>
 
 <br/>
@@ -91,12 +91,12 @@ Dedicated `Live` category featuring **88 looping H.264 MP4 wallpapers** extracte
 The **48.4 MB** APK (`50,704,103` bytes) streams wallpapers, depth maps, parallax layers, and live MP4 assets on demand from GitHub Raw CDN with LIFO viewport-priority loading and persistent disk cache (`filesDir/depth_assets_cache`) so viewed wallpapers also work offline:
 
 <p>
-  <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-Android%20v1.1.0%20(48.4%20MB)-475569?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
+  <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk">
+    <img src="https://img.shields.io/badge/Download%20APK-Android%20v1.0.0%20(48.4%20MB)-475569?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
   </a>
 </p>
 
-- **Direct APK Link**: [`https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk`](https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk)
+- **Direct APK Link**: [`https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk`](https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.0.0/app-release.apk)
 - Tap the Android download button above on your phone to download `app-release.apk`, open it, and confirm installation. When offline without cached assets, DEPTH displays a clean retry prompt (`"Internet connection required to load wallpapers."`).
 
 ### Option 2: Clone Full Source & Build
