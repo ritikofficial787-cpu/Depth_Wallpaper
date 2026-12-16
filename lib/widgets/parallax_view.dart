@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import '../models/wallpaper_model.dart';
 import '../services/depth_service.dart';
 import '../services/sensor_service.dart';
+import 'cached_asset_image.dart';
 import 'depth_layer_renderer.dart';
 
 /// Self-contained interactive 3D parallax viewport that loads layers with
@@ -196,19 +197,19 @@ class _ParallaxViewState extends State<ParallaxView>
         ],
       );
     } else if (_error != null) {
-      content = Image.asset(
-        widget.wallpaper.displayThumbnail,
+      content = CachedAssetImage(
+        assetPath: widget.wallpaper.displayThumbnail,
+        assetCache: widget.depthService.assetCache,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF0B0D12)),
       );
     } else {
       content = Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            widget.wallpaper.displayThumbnail,
+          CachedAssetImage(
+            assetPath: widget.wallpaper.displayThumbnail,
+            assetCache: widget.depthService.assetCache,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF0B0D12)),
           ),
           const Center(
             child: SizedBox(

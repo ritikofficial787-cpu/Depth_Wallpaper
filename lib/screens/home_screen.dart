@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import '../models/wallpaper_model.dart';
 import '../services/daily_wallpaper_selector.dart';
 import '../services/depth_service.dart';
+import '../services/remote_asset_cache.dart';
 import '../services/sensor_service.dart';
 import '../services/wallpaper_repository.dart';
 import '../services/wallpaper_service.dart';
+import '../widgets/live_video_view.dart';
 import '../widgets/parallax_view.dart';
 import '../widgets/wallpaper_card.dart';
 import 'settings_screen.dart';
@@ -40,7 +42,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _dailyRefreshTimer;
   bool _isLiveActive = false;
   String _selectedCategory = 'All';
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   bool _loading = true;
+  bool _offlineError = false;
   String? _loadError;
 
   @override
@@ -59,13 +64,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _refreshLiveStatus();
       _refreshDailyWallpaperIfNeeded();
+      if (_manifest?.offlineRefreshFailed == true) {
+        unawaited(_refreshOnlineCatalogSilently());
+      }
     }
   }
 
-  Future<void> _initialize() async {
+  Future<void> _initialize({bool forceRefresh = false}) async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _offlineError = false;
+    });
     try {
       final results = await Future.wait([
-        widget.repository.loadManifest(),
+        widget.repository.loadManifest(forceRefresh: forceRefresh),
         widget.repository.loadSettings(),
         widget.wallpaperService.isLiveWallpaperActive(),
       ]);
@@ -95,13 +108,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         );
         _isLiveActive = liveActive;
         _loading = false;
+        _offlineError = false;
+        _loadError = null;
+      });
+    } on NetworkUnavailableException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _offlineError = true;
+        _loadError = e.message;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _offlineError = false;
         _loadError = e.toString();
       });
+    }
+  }
+
+  Future<void> _refreshOnlineCatalogSilently() async {
+    try {
+      final updated = await widget.repository.loadManifest(forceRefresh: true);
+      if (!mounted) return;
+      final dailySettings = _settingsForToday(
+        updated.wallpapers,
+        _settings,
+        DateTime.now(),
+      );
+      if (dailySettings != _settings) {
+        await widget.repository.saveSettings(dailySettings);
+      }
+      if (!mounted) return;
+      setState(() {
+        _manifest = updated;
+        _settings = dailySettings;
+        _dailyWallpaper = _wallpaperById(
+          updated.wallpapers,
+          dailySettings.dailyWallpaperId,
+        );
+      });
+    } catch (_) {
+      // Keep cached catalog undisturbed if offline.
     }
   }
 
@@ -158,31 +207,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _refreshDailyWallpaperIfNeeded() async {
     final manifest = _manifest;
     if (!mounted || manifest == null) return;
+    final now = DateTime.now();
+    final dateChanged =
+        _dailySelector.dateKey(now) != _settings.dailySelectionDate;
     final nextSettings = _settingsForToday(
       manifest.wallpapers,
       _settings,
-      DateTime.now(),
+      now,
     );
-    if (nextSettings == _settings) return;
-
-    await widget.repository.saveSettings(nextSettings);
-    if (!mounted) return;
-    setState(() {
-      _settings = nextSettings;
-      _dailyWallpaper = _wallpaperById(
-        manifest.wallpapers,
-        nextSettings.dailyWallpaperId,
-      );
-    });
+    if (nextSettings != _settings) {
+      await widget.repository.saveSettings(nextSettings);
+      if (!mounted) return;
+      setState(() {
+        _settings = nextSettings;
+        _dailyWallpaper = _wallpaperById(
+          manifest.wallpapers,
+          nextSettings.dailyWallpaperId,
+        );
+      });
+    }
+    if (dateChanged) {
+      unawaited(_refreshOnlineCatalogSilently());
+    }
   }
 
-  List<String> _buildCategories(List<WallpaperItem> wallpapers) {
+  Map<String, int> _buildCategoryCounts(List<WallpaperItem> wallpapers) {
     final counts = <String, int>{};
     for (final w in wallpapers) {
       counts[w.category] = (counts[w.category] ?? 0) + 1;
     }
-    final cats = counts.keys.toList()..sort();
-    return ['All', ...cats];
+    return counts;
+  }
+
+  List<String> _buildCategories(Map<String, int> counts) {
+    final cats = counts.keys.where((c) => c != 'Live').toList()..sort();
+    return [
+      'All',
+      if (counts.containsKey('Live')) 'Live',
+      ...cats,
+    ];
   }
 
   Future<void> _openPreview(WallpaperItem item) async {
@@ -232,6 +295,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _dailyRefreshTimer?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -258,23 +322,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.layers_clear_outlined,
-                  size: 40,
+                Icon(
+                  _offlineError
+                      ? Icons.wifi_off_rounded
+                      : Icons.layers_clear_outlined,
+                  size: 42,
                   color: Colors.white54,
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Unable to load wallpaper manifest',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                const SizedBox(height: 14),
+                Text(
+                  _offlineError
+                      ? 'Internet connection required to load wallpapers.'
+                      : 'Unable to load wallpaper manifest',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _loadError ?? 'No processed wallpapers found.',
+                  _offlineError
+                      ? 'Connect to Wi-Fi or mobile data and tap Retry to fetch wallpapers.'
+                      : (_loadError ?? 'No processed wallpapers found.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
                     color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: () => _initialize(forceRefresh: true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF07080B),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text(
+                    'Retry',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -289,19 +380,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final featured =
         _dailyWallpaper ??
         widget.repository.selectFeaturedWallpaper(allWallpapers);
-    final categories = _buildCategories(allWallpapers);
-    final filtered = _selectedCategory == 'All'
+    final categoryCounts = _buildCategoryCounts(allWallpapers);
+    final categories = _buildCategories(categoryCounts);
+    if (_selectedCategory != 'All' &&
+        !categoryCounts.containsKey(_selectedCategory)) {
+      _selectedCategory = 'All';
+    }
+    final normalizedQuery = _searchQuery.trim().toLowerCase();
+    final byCategory = _selectedCategory == 'All'
         ? allWallpapers
         : allWallpapers
               .where((w) => w.category == _selectedCategory)
+              .toList(growable: false);
+    final filtered = normalizedQuery.isEmpty
+        ? byCategory
+        : byCategory
+              .where((w) => w.matchesQuery(normalizedQuery))
               .toList(growable: false);
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
+        child: RefreshIndicator(
+          color: const Color(0xFF7CE7FF),
+          backgroundColor: const Color(0xFF13161E),
+          onRefresh: () => _initialize(forceRefresh: true),
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: [
             // Header
             SliverToBoxAdapter(
               child: Padding(
@@ -387,21 +495,132 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
 
-            // Featured live 3D hero card
+            // Offline cache banner if online sync unavailable on startup/resumed
+            if (manifest.offlineRefreshFailed)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF141821),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.1),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.wifi_off_rounded,
+                          size: 16,
+                          color: Colors.amberAccent,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Offline mode • Showing cached wallpapers',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _refreshOnlineCatalogSilently,
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF7CE7FF),
+                            minimumSize: const Size(52, 28),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: const Text(
+                            'Retry',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // Featured live 3D hero card (collapsed while searching for fast results)
+            if (normalizedQuery.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+                  child: _FeaturedHeroCard(
+                    wallpaper: featured,
+                    assetCache: widget.repository.assetCache,
+                    depthService: widget.depthService,
+                    sensorService: widget.sensorService,
+                    settings: _settings,
+                    onTap: () => _openPreview(featured),
+                  ),
+                ),
+              ),
+
+            // Minimal search bar
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                child: _FeaturedHeroCard(
-                  wallpaper: featured,
-                  depthService: widget.depthService,
-                  sensorService: widget.sensorService,
-                  settings: _settings,
-                  onTap: () => _openPreview(featured),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF12151C),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
+                  child: TextField(
+                    key: const ValueKey('gallery_search_field'),
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    style: const TextStyle(color: Colors.white, fontSize: 13.5),
+                    cursorColor: const Color(0xFF7CE7FF),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 19,
+                        color: Colors.white.withValues(alpha: 0.5),
+                      ),
+                      hintText:
+                          'Search ${allWallpapers.length} wallpapers, Live, or filenames...',
+                      hintStyle: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.38),
+                        fontSize: 13,
+                      ),
+                      suffixIcon: normalizedQuery.isNotEmpty
+                          ? IconButton(
+                              key: const ValueKey('gallery_search_clear'),
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: Colors.white.withValues(alpha: 0.55),
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
                 ),
               ),
             ),
 
-            // Category filter strip
+            // Category filter strip with updated counts
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 38,
@@ -412,8 +631,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final cat = categories[index];
+                    final count = cat == 'All'
+                        ? allWallpapers.length
+                        : (categoryCounts[cat] ?? 0);
                     final selected = cat == _selectedCategory;
                     return GestureDetector(
+                      key: ValueKey('category_chip_$cat'),
                       onTap: () => setState(() => _selectedCategory = cat),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
@@ -431,7 +654,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                         child: Text(
-                          cat,
+                          '$cat · $count',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -455,9 +678,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _selectedCategory == 'All'
-                          ? 'All Wallpapers'
-                          : _selectedCategory,
+                      normalizedQuery.isNotEmpty
+                          ? (_selectedCategory == 'All'
+                              ? 'Search Results'
+                              : '$_selectedCategory Results')
+                          : (_selectedCategory == 'All'
+                              ? 'All Wallpapers'
+                              : _selectedCategory),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -477,8 +704,58 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
 
-            // All wallpapers 2-column grid
-            SliverPadding(
+            // Empty search/filter state or 2-column grid
+            if (filtered.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 48),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF11141B),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          size: 32,
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'No wallpapers match "${_searchQuery.trim()}"',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                              _selectedCategory = 'All';
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF7CE7FF),
+                          ),
+                          child: const Text('Reset Filters'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 20,
                 0,
@@ -496,6 +773,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   final item = filtered[index];
                   return WallpaperCard(
                     wallpaper: item,
+                    assetCache: widget.repository.assetCache,
                     isActiveLive:
                         _isLiveActive && _settings.activeWallpaperId == item.id,
                     onTap: () => _openPreview(item),
@@ -503,7 +781,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 }, childCount: filtered.length),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -513,6 +792,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 class _FeaturedHeroCard extends StatelessWidget {
   const _FeaturedHeroCard({
     required this.wallpaper,
+    required this.assetCache,
     required this.depthService,
     required this.sensorService,
     required this.settings,
@@ -520,6 +800,7 @@ class _FeaturedHeroCard extends StatelessWidget {
   });
 
   final WallpaperItem wallpaper;
+  final RemoteAssetCache assetCache;
   final DepthService depthService;
   final SensorService sensorService;
   final AppParallaxSettings settings;
@@ -540,15 +821,21 @@ class _FeaturedHeroCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ParallaxView(
-              wallpaper: wallpaper,
-              depthService: depthService,
-              sensorService: sensorService,
-              depthScale: settings.defaultDepthScale,
-              sensitivity: settings.defaultSensitivity,
-              enableContinuousWarp: settings.enableContinuousWarp,
-              enableTouchDrag: false,
-            ),
+            if (wallpaper.isLiveVideo)
+              LiveVideoView(
+                wallpaper: wallpaper,
+                assetCache: assetCache,
+              )
+            else
+              ParallaxView(
+                wallpaper: wallpaper,
+                depthService: depthService,
+                sensorService: sensorService,
+                depthScale: settings.defaultDepthScale,
+                sensitivity: settings.defaultSensitivity,
+                enableContinuousWarp: settings.enableContinuousWarp,
+                enableTouchDrag: false,
+              ),
             IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -579,18 +866,22 @@ class _FeaturedHeroCard extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.14),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.view_in_ar_rounded,
+                      wallpaper.isLiveVideo
+                          ? Icons.play_circle_outline_rounded
+                          : Icons.view_in_ar_rounded,
                       size: 13,
-                      color: Color(0xFF7CE7FF),
+                      color: const Color(0xFF7CE7FF),
                     ),
-                    SizedBox(width: 5),
+                    const SizedBox(width: 5),
                     Text(
-                      'DAILY 3D WALLPAPER',
-                      style: TextStyle(
+                      wallpaper.isLiveVideo
+                          ? 'DAILY LIVE WALLPAPER'
+                          : 'DAILY 3D WALLPAPER',
+                      style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,

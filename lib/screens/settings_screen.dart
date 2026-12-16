@@ -197,7 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           const SizedBox(height: 24),
-          const _SectionHeader('OFFLINE DEPTH INVENTORY'),
+          const _SectionHeader('DEPTH & LIVE INVENTORY'),
           const SizedBox(height: 10),
 
           Container(
@@ -209,12 +209,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             child: Column(
               children: [
-                _StatRow('PNG Wallpapers Discovered', '${m.totalImages}'),
-                _StatRow('Processed for 3D Parallax', '${m.processedCount}'),
+                _StatRow('Total Catalog Wallpapers', '${m.totalImages}'),
+                _StatRow('3D Parallax Wallpapers', '${m.parallaxCount}'),
+                _StatRow('Live Video Wallpapers', '${m.liveVideoCount}'),
                 _StatRow('AI Depth Estimation', '${m.aiDepthCount}'),
                 _StatRow('Simulated Fallback', '${m.fallbackCount}'),
                 _StatRow('Depth Model', m.depthModel),
-                const _StatRow('Cloud / Database', 'None (100% Offline)'),
+                const _StatRow('Asset Loading', 'Online CDN + Disk Cache'),
               ],
             ),
           ),

@@ -133,6 +133,13 @@ def create_report(
 
         row: dict[str, Any] = {
             "filename": relative_path,
+            "wallpaper_type": (visual_entry or {}).get("wallpaper_type", "parallax"),
+            "quality_tier": (
+                (visual_entry or {}).get("quality_tier")
+                or ("DUPLICATE_SKIPPED" if duplicate else "UNCLASSIFIED")
+            ),
+            "has_creator_watermark": bool((visual_entry or {}).get("has_creator_watermark", False)),
+            "watermark_note": (visual_entry or {}).get("watermark_note", ""),
             "source_folder": (
                 unique_source[1] if unique_source else "duplicate_source"
             ),
@@ -251,10 +258,94 @@ def create_report(
                 row["minimum_output_resolution_target_met"] = False
         report_rows.append(row)
 
+    # Also audit every live_video manifest entry + live HTML duplicates
+    for entry in entries:
+        if entry.get("wallpaper_type") != "live_video":
+            continue
+        live_rel = str(entry.get("live_video") or "")
+        thumb_rel = str(entry.get("thumbnail") or "")
+        live_path = ROOT_DIR / live_rel if live_rel else None
+        thumb_path = ROOT_DIR / thumb_rel if thumb_rel else None
+        live_ok = bool(live_path and live_path.is_file() and live_path.stat().st_size > 0)
+        try:
+            thumb_info = _image_info(thumb_path) if (thumb_path and thumb_path.is_file()) else {"status": "missing"}
+            if "width" in thumb_info:
+                thumb_info.update({"path": thumb_rel, "status": "decoded"})
+        except (OSError, ValueError) as exc:
+            thumb_info = {"path": thumb_rel, "status": "decode_failed", "error": str(exc)}
+        vw, vh = int(entry.get("width", 0)), int(entry.get("height", 0))
+        live_asset_ok = live_ok and thumb_info.get("status") == "decoded"
+        report_rows.append(
+            {
+                "filename": entry.get("original_asset", live_rel),
+                "wallpaper_type": "live_video",
+                "quality_tier": entry.get("quality_tier", "UNCLASSIFIED"),
+                "has_creator_watermark": bool(entry.get("has_creator_watermark", False)),
+                "watermark_note": entry.get("watermark_note", ""),
+                "source_folder": entry.get("source_folder", "live_wall"),
+                "original_resolution": f"{vw}x{vh}" if vw and vh else None,
+                "enhanced_resolution": f"{vw}x{vh}" if vw and vh else None,
+                "minimum_output_resolution_target": "720x1280",
+                "minimum_output_resolution_target_met": min(vw, vh) >= 720,
+                "processing_status": entry.get("processing_status", "live_video_preserved"),
+                "quality_status": entry.get("quality_status", "native_live_video"),
+                "source_quality_limited": bool(entry.get("needs_better_source", False)),
+                "automated_processing_validation": (
+                    "passed" if entry.get("validation_passed") is True else "failed_or_needs_better_source"
+                ),
+                "validation_issues": entry.get("validation_issues", []),
+                "asset_integrity_validation": "passed" if live_asset_ok else "failed",
+                "outputs": {
+                    "live_video": {
+                        "path": live_rel,
+                        "status": "present" if live_ok else "missing",
+                        "size_bytes": live_path.stat().st_size if live_ok and live_path else 0,
+                        "fps": entry.get("video_fps"),
+                        "duration_sec": entry.get("video_duration_sec"),
+                        "bitrate_kbps": entry.get("video_bitrate_kbps"),
+                    },
+                    "thumbnail": thumb_info,
+                },
+                "final_result": (
+                    "live_video_hd_verified"
+                    if live_asset_ok and entry.get("validation_passed") is True
+                    else "live_video_needs_better_source"
+                ),
+            }
+        )
+
+    for dup in manifest.get("duplicates_skipped", []):
+        f_rel = str(dup.get("file", ""))
+        if f_rel.startswith("assets/live_wall/") or f_rel not in duplicate_by_path:
+            if not any(r.get("filename") == f_rel for r in report_rows):
+                report_rows.append(
+                    {
+                        "filename": f_rel,
+                        "wallpaper_type": "live_video_duplicate",
+                        "quality_tier": "DUPLICATE_SKIPPED",
+                        "has_creator_watermark": False,
+                        "watermark_note": "",
+                        "source_folder": "duplicate_source",
+                        "processing_status": dup.get("status", "duplicate_skipped"),
+                        "quality_status": "duplicate_source_output_reused",
+                        "source_quality_limited": False,
+                        "automated_processing_validation": "duplicate_reuses_processed_source",
+                        "duplicate": {
+                            "reason": dup.get("reason"),
+                            "duplicate_of": dup.get("duplicate_of", ""),
+                            "shared_output_source": dup.get("duplicate_of", ""),
+                        },
+                        "final_result": "duplicate_skipped",
+                    }
+                )
+
     processing_counts = collections.Counter(
         row["processing_status"] for row in report_rows
     )
     quality_counts = collections.Counter(row["quality_status"] for row in report_rows)
+    tier_counts = collections.Counter(
+        entry.get("quality_tier", "UNCLASSIFIED") for entry in entries
+    )
     depth_valid_count = sum(
         row.get("outputs", {}).get("depth_map", {}).get("status") == "decoded"
         and row.get("outputs", {}).get("depth_map", {}).get("varies") is True
@@ -282,11 +373,16 @@ def create_report(
     base_weights_available = any(path.is_file() for path in base_weights)
     summary = {
         "source_files_scanned": len(report_rows),
-        "unique_processed_wallpapers": len(sources),
-        "duplicate_sources": len(duplicates),
+        "unique_processed_wallpapers": len(entries),
+        "static_parallax_wallpapers": len(sources),
+        "live_video_wallpapers": sum(1 for e in entries if e.get("wallpaper_type") == "live_video"),
+        "duplicate_sources": len(manifest.get("duplicates_skipped", duplicates)),
+        "unsupported_files_count": len(manifest.get("unsupported_files", [])),
         "manifest_entries_missing": missing_manifest_entries,
         "processing_status_counts": dict(processing_counts),
         "quality_status_counts": dict(quality_counts),
+        "quality_tier_counts": dict(tier_counts),
+        "watermarked_or_ui_items": sum(1 for e in entries if e.get("watermark_note")),
         "source_hash_matches": source_hash_matches,
         "depth_maps_decoded_and_nonconstant": depth_valid_count,
         "wallpapers_with_all_three_decodable_layers": generated_layers_count,

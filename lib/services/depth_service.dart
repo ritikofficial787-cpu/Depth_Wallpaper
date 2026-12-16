@@ -6,13 +6,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/wallpaper_model.dart';
+import 'remote_asset_cache.dart';
 
 /// Loads and caches full-resolution parallax layers + depth shader on demand,
 /// using reference-counted GPU image ownership so switching wallpapers or
 /// evicting older LRU items never disposes `ui.Image` handles still being painted.
 class DepthService {
+  DepthService({RemoteAssetCache? assetCache})
+    : _assetCache = assetCache ?? RemoteAssetCache();
+
   static const int _maxCachedBundles = 4;
   static const String _shaderAssetPath = 'shaders/depth_warp.frag';
+
+  final RemoteAssetCache _assetCache;
+  RemoteAssetCache get assetCache => _assetCache;
 
   final LinkedHashMap<String, DecodedParallaxBundle> _cache =
       LinkedHashMap<String, DecodedParallaxBundle>();
@@ -181,8 +188,13 @@ class DepthService {
     int? targetWidth,
   }) async {
     if (assetPath.isEmpty) return null;
-    final data = await rootBundle.load(assetPath);
-    final bytes = data.buffer.asUint8List();
+    Uint8List bytes;
+    try {
+      bytes = await _assetCache.loadBytes(assetPath);
+    } catch (_) {
+      final data = await rootBundle.load(assetPath);
+      bytes = data.buffer.asUint8List();
+    }
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
     int? decodeW;

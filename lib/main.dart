@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'screens/home_screen.dart';
 import 'services/depth_service.dart';
+import 'services/remote_asset_cache.dart';
 import 'services/sensor_service.dart';
 import 'services/wallpaper_repository.dart';
 import 'services/wallpaper_service.dart';
@@ -24,12 +25,14 @@ void main() {
 class DepthWallpaperApp extends StatefulWidget {
   const DepthWallpaperApp({
     super.key,
+    this.assetCache,
     this.repository,
     this.depthService,
     this.sensorService,
     this.wallpaperService,
   });
 
+  final RemoteAssetCache? assetCache;
   final WallpaperRepository? repository;
   final DepthService? depthService;
   final SensorService? sensorService;
@@ -41,6 +44,7 @@ class DepthWallpaperApp extends StatefulWidget {
 
 class _DepthWallpaperAppState extends State<DepthWallpaperApp>
     with WidgetsBindingObserver {
+  late final RemoteAssetCache _assetCache;
   late final WallpaperRepository _repository;
   late final DepthService _depthService;
   late final SensorService _sensorService;
@@ -50,10 +54,16 @@ class _DepthWallpaperAppState extends State<DepthWallpaperApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _repository = widget.repository ?? WallpaperRepository();
-    _depthService = widget.depthService ?? DepthService();
+    _assetCache =
+        widget.assetCache ??
+        widget.repository?.assetCache ??
+        widget.depthService?.assetCache ??
+        RemoteAssetCache();
+    _repository = widget.repository ?? WallpaperRepository(assetCache: _assetCache);
+    _depthService = widget.depthService ?? DepthService(assetCache: _assetCache);
     _sensorService = widget.sensorService ?? SensorService();
-    _wallpaperService = widget.wallpaperService ?? WallpaperService();
+    _wallpaperService =
+        widget.wallpaperService ?? WallpaperService(assetCache: _assetCache);
   }
 
   @override
@@ -75,6 +85,9 @@ class _DepthWallpaperAppState extends State<DepthWallpaperApp>
     }
     if (widget.depthService == null) {
       _depthService.clearCache();
+    }
+    if (widget.assetCache == null) {
+      _assetCache.dispose();
     }
     super.dispose();
   }

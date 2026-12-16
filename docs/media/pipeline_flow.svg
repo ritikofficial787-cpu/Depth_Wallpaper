@@ -27,9 +27,9 @@
     <!-- Stage 1 -->
     <rect x="22" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
     <text x="36" y="60" fill="#38BDF8" font-size="11" font-weight="700" letter-spacing="1.4">01 / INGEST</text>
-    <text x="36" y="84" fill="#F8FAFC" font-size="15" font-weight="700">286 Source Assets</text>
+    <text x="36" y="84" fill="#F8FAFC" font-size="15" font-weight="700">456 Source Inputs</text>
     <text x="36" y="106" fill="#94A3B8" font-size="12">SHA-256 &amp; perceptual</text>
-    <text x="36" y="122" fill="#94A3B8" font-size="12">dedup -> 263 unique</text>
+    <text x="36" y="122" fill="#94A3B8" font-size="12">318 3D + 88 Live MP4</text>
 
     <!-- Stage 2 -->
     <rect x="262" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
@@ -49,8 +49,8 @@
     <rect x="742" y="34" width="194" height="102" rx="10" fill="#111827" stroke="#334155"/>
     <text x="756" y="60" fill="#A78BFA" font-size="11" font-weight="700" letter-spacing="1.4">04 / LAYERS</text>
     <text x="756" y="84" fill="#F8FAFC" font-size="15" font-weight="700">BG / MID / FG Split</text>
-    <text x="756" y="106" fill="#94A3B8" font-size="12">Guard-eroded separation</text>
-    <text x="756" y="122" fill="#94A3B8" font-size="12">+ texture BG synthesis</text>
+    <text x="756" y="106" fill="#94A3B8" font-size="12">GrabCut silhouettes +</text>
+    <text x="756" y="122" fill="#94A3B8" font-size="12">harmonic BG diffusion</text>
 
     <!-- Stage 5 -->
     <rect x="982" y="34" width="196" height="102" rx="10" fill="#111827" stroke="#38BDF8" stroke-opacity="0.7"/>

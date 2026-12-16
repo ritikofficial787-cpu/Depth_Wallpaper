@@ -23,6 +23,13 @@ migrate_working_dir/
 .vscode/
 pyrightconfig.json
 
+# Signing keys & secrets
+**/*.keystore
+**/*.jks
+**/*.p12
+**/key.properties
+.env*
+
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id

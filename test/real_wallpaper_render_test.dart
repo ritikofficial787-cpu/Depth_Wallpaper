@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallpaper2/services/depth_service.dart';
+import 'package:wallpaper2/services/remote_asset_cache.dart';
 import 'package:wallpaper2/services/sensor_service.dart';
 import 'package:wallpaper2/services/wallpaper_repository.dart';
 import 'package:wallpaper2/widgets/depth_layer_renderer.dart';
@@ -24,14 +26,19 @@ void main() {
       tester.view.devicePixelRatio = oldDpr;
     });
 
+    final cache = RemoteAssetCache(localWorkspaceFallbackDir: Directory.current);
     final summary = await tester.runAsync(
-      () => WallpaperRepository().loadManifest(),
+      () => WallpaperRepository(assetCache: cache).loadManifest(),
     );
     expect(summary, isNotNull);
-    final service = DepthService();
+    final service = DepthService(assetCache: cache);
     final tilt = ValueNotifier(TiltState.zero);
 
     for (final item in summary!.wallpapers) {
+      if (item.isLiveVideo) {
+        expect(File(item.liveVideo).existsSync(), isTrue, reason: item.id);
+        continue;
+      }
       final bundle = await tester.runAsync(
         () => service.loadWallpaperLayers(item),
       );

@@ -344,10 +344,15 @@ class ParallaxGlRenderer(private val context: Context) {
         premultiplied: Boolean,
     ): Triple<Int, Int, Int>? {
         if (assetRelativePath.isEmpty()) return null
+        val cachedFile = DepthWallpaperPrefs.resolveLocalAssetFile(context, assetRelativePath)
         val fullAssetPath = "flutter_assets/$assetRelativePath"
         return try {
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.assets.open(fullAssetPath).use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+            if (cachedFile != null) {
+                BitmapFactory.decodeFile(cachedFile.absolutePath, boundsOpts)
+            } else {
+                context.assets.open(fullAssetPath).use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+            }
             val origW = boundsOpts.outWidth
             val origH = boundsOpts.outHeight
             if (origW <= 0 || origH <= 0) return null
@@ -362,8 +367,12 @@ class ParallaxGlRenderer(private val context: Context) {
                 inPreferredConfig = Bitmap.Config.ARGB_8888
                 inPremultiplied = premultiplied
             }
-            val bitmap = context.assets.open(fullAssetPath).use {
-                BitmapFactory.decodeStream(it, null, decodeOpts)
+            val bitmap = if (cachedFile != null) {
+                BitmapFactory.decodeFile(cachedFile.absolutePath, decodeOpts)
+            } else {
+                context.assets.open(fullAssetPath).use {
+                    BitmapFactory.decodeStream(it, null, decodeOpts)
+                }
             } ?: return null
 
             val texIds = IntArray(1)

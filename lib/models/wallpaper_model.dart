@@ -73,6 +73,10 @@ class WallpaperItem {
     required this.originalFilename,
     required this.originalAsset,
     this.enhancedAsset = '',
+    this.wallpaperType = 'parallax',
+    this.liveVideo = '',
+    this.videoFps = 30.0,
+    this.videoDurationSec = 0.0,
     required this.width,
     required this.height,
     required this.aspectRatio,
@@ -99,6 +103,10 @@ class WallpaperItem {
       originalFilename: (json['original_filename'] as String?) ?? '',
       originalAsset: (json['original_asset'] as String?) ?? '',
       enhancedAsset: (json['enhanced_asset'] as String?) ?? '',
+      wallpaperType: (json['wallpaper_type'] as String?) ?? 'parallax',
+      liveVideo: (json['live_video'] as String?) ?? '',
+      videoFps: (json['video_fps'] as num?)?.toDouble() ?? 30.0,
+      videoDurationSec: (json['video_duration_sec'] as num?)?.toDouble() ?? 0.0,
       width: width,
       height: height,
       aspectRatio:
@@ -128,6 +136,10 @@ class WallpaperItem {
   final String originalFilename;
   final String originalAsset;
   final String enhancedAsset;
+  final String wallpaperType;
+  final String liveVideo;
+  final double videoFps;
+  final double videoDurationSec;
   final int width;
   final int height;
   final double aspectRatio;
@@ -142,8 +154,10 @@ class WallpaperItem {
   final String depthModel;
   final String processingStatus;
 
+  bool get isLiveVideo => wallpaperType == 'live_video' && liveVideo.isNotEmpty;
   bool get isAiDepth => processingStatus == 'success_ai_depth';
   bool get isProcessed =>
+      isLiveVideo ||
       processingStatus == 'success_ai_depth' ||
       processingStatus == 'fallback_simulated';
 
@@ -154,6 +168,17 @@ class WallpaperItem {
       enhancedAsset.isNotEmpty ? enhancedAsset : originalAsset;
 
   String get resolutionLabel => '$layerWidth × $layerHeight';
+
+  /// Matches user search queries against title, category, composition, and filename.
+  bool matchesQuery(String normalizedQuery) {
+    if (normalizedQuery.isEmpty) return true;
+    return title.toLowerCase().contains(normalizedQuery) ||
+        category.toLowerCase().contains(normalizedQuery) ||
+        composition.toLowerCase().contains(normalizedQuery) ||
+        originalFilename.toLowerCase().contains(normalizedQuery) ||
+        originalAsset.toLowerCase().contains(normalizedQuery) ||
+        id.toLowerCase().contains(normalizedQuery);
+  }
 }
 
 /// Summary stats extracted from `assets/manifest.json`.
@@ -166,6 +191,10 @@ class WallpaperManifestSummary {
     required this.failedCount,
     required this.depthModel,
     required this.wallpapers,
+    this.parallaxCount = 0,
+    this.liveVideoCount = 0,
+    this.loadedFromCache = false,
+    this.offlineRefreshFailed = false,
   });
 
   final int totalImages;
@@ -175,6 +204,10 @@ class WallpaperManifestSummary {
   final int failedCount;
   final String depthModel;
   final List<WallpaperItem> wallpapers;
+  final int parallaxCount;
+  final int liveVideoCount;
+  final bool loadedFromCache;
+  final bool offlineRefreshFailed;
 }
 
 /// Decoded GPU images for a single wallpaper's 3D parallax session.
@@ -214,6 +247,7 @@ class AppParallaxSettings {
     this.dailyWallpaperId,
     this.dailySelectionDate,
     this.recentDailyWallpaperIds = const [],
+    this.favoriteWallpaperIds = const [],
   });
 
   final double defaultDepthScale;
@@ -224,6 +258,7 @@ class AppParallaxSettings {
   final String? dailyWallpaperId;
   final String? dailySelectionDate;
   final List<String> recentDailyWallpaperIds;
+  final List<String> favoriteWallpaperIds;
 
   AppParallaxSettings copyWith({
     double? defaultDepthScale,
@@ -234,6 +269,7 @@ class AppParallaxSettings {
     String? dailyWallpaperId,
     String? dailySelectionDate,
     List<String>? recentDailyWallpaperIds,
+    List<String>? favoriteWallpaperIds,
   }) {
     return AppParallaxSettings(
       defaultDepthScale: defaultDepthScale ?? this.defaultDepthScale,
@@ -245,6 +281,8 @@ class AppParallaxSettings {
       dailySelectionDate: dailySelectionDate ?? this.dailySelectionDate,
       recentDailyWallpaperIds:
           recentDailyWallpaperIds ?? this.recentDailyWallpaperIds,
+      favoriteWallpaperIds:
+          favoriteWallpaperIds ?? this.favoriteWallpaperIds,
     );
   }
 }

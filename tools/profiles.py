@@ -3482,7 +3482,7 @@ WALLPAPER_PROFILES = {'aang-spirit-dragon.png': {'title': 'Aang & Spirit Dragon'
                                   'surf.'},
  'tokyo-night-car-pose.png': {'title': 'Midnight Neon Street Coupe',
                               'category': 'City',
-                              'composition': 'architecture',
+                              'composition': 'portrait',
                               'fg_multiplier': 3.48,
                               'mid_multiplier': 2.2,
                               'bg_multiplier': 0.8,

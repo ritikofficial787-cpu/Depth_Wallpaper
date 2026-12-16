@@ -7,6 +7,7 @@ import '../services/depth_service.dart';
 import '../services/sensor_service.dart';
 import '../services/wallpaper_repository.dart';
 import '../services/wallpaper_service.dart';
+import '../widgets/live_video_view.dart';
 import '../widgets/parallax_view.dart';
 
 enum _ActiveControlPanel { none, depth, sensitivity }
@@ -191,7 +192,8 @@ class _WallpaperPreviewScreenState extends State<WallpaperPreviewScreen> {
   Future<void> _installLiveWallpaper() async {
     setState(() => _installing = true);
     await _persistOverrides();
-    final updated = widget.initialSettings.copyWith(
+    final currentSettings = await widget.repository.loadSettings();
+    final updated = currentSettings.copyWith(
       activeWallpaperId: widget.wallpaper.id,
     );
     await widget.repository.saveSettings(updated);
@@ -227,19 +229,26 @@ class _WallpaperPreviewScreenState extends State<WallpaperPreviewScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Interactive full-screen 3D parallax canvas
+          // Interactive full-screen 3D parallax or Live Video viewport
           Hero(
             tag: 'wallpaper_${widget.wallpaper.id}',
-            child: ParallaxView(
-              wallpaper: widget.wallpaper,
-              depthService: widget.depthService,
-              sensorService: widget.sensorService,
-              depthScale: _depthScale,
-              sensitivity: _sensitivity,
-              enableContinuousWarp: widget.initialSettings.enableContinuousWarp,
-              showDepthMapOverlay: _showDepthMap,
-              onTap: () => setState(() => _showControls = !_showControls),
-            ),
+            child: widget.wallpaper.isLiveVideo
+                ? LiveVideoView(
+                    wallpaper: widget.wallpaper,
+                    assetCache: widget.repository.assetCache,
+                    onTap: () => setState(() => _showControls = !_showControls),
+                  )
+                : ParallaxView(
+                    wallpaper: widget.wallpaper,
+                    depthService: widget.depthService,
+                    sensorService: widget.sensorService,
+                    depthScale: _depthScale,
+                    sensitivity: _sensitivity,
+                    enableContinuousWarp:
+                        widget.initialSettings.enableContinuousWarp,
+                    showDepthMapOverlay: _showDepthMap,
+                    onTap: () => setState(() => _showControls = !_showControls),
+                  ),
           ),
 
           // Top minimal bar
@@ -290,9 +299,11 @@ class _WallpaperPreviewScreenState extends State<WallpaperPreviewScreen> {
                                 ),
                               ),
                               Text(
-                                _showDepthMap
-                                    ? 'AI Depth Map • Bright = Near'
-                                    : '${widget.wallpaper.category} • FG ${widget.wallpaper.depthProfile.fgMultiplier.toStringAsFixed(2)}× / MID ${widget.wallpaper.depthProfile.midMultiplier.toStringAsFixed(2)}× / BG ${widget.wallpaper.depthProfile.bgMultiplier.toStringAsFixed(2)}×',
+                                widget.wallpaper.isLiveVideo
+                                    ? 'Live Video Loop • ${widget.wallpaper.videoFps.toStringAsFixed(0)} FPS (${widget.wallpaper.videoDurationSec.toStringAsFixed(1)}s)'
+                                    : (_showDepthMap
+                                        ? 'AI Depth Map • Bright = Near'
+                                        : '${widget.wallpaper.category} • FG ${widget.wallpaper.depthProfile.fgMultiplier.toStringAsFixed(2)}× / MID ${widget.wallpaper.depthProfile.midMultiplier.toStringAsFixed(2)}× / BG ${widget.wallpaper.depthProfile.bgMultiplier.toStringAsFixed(2)}×'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -306,15 +317,19 @@ class _WallpaperPreviewScreenState extends State<WallpaperPreviewScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  _GlassIconButton(
-                    icon: _showDepthMap
-                        ? Icons.layers_rounded
-                        : Icons.gradient_rounded,
-                    tooltip: _showDepthMap ? 'Show 3D Wallpaper' : 'Inspect Depth Map',
-                    isHighlighted: _showDepthMap,
-                    onTap: () => setState(() => _showDepthMap = !_showDepthMap),
-                  ),
+                  if (!widget.wallpaper.isLiveVideo) ...[
+                    const SizedBox(width: 10),
+                    _GlassIconButton(
+                      icon: _showDepthMap
+                          ? Icons.layers_rounded
+                          : Icons.gradient_rounded,
+                      tooltip: _showDepthMap
+                          ? 'Show 3D Wallpaper'
+                          : 'Inspect Depth Map',
+                      isHighlighted: _showDepthMap,
+                      onTap: () => setState(() => _showDepthMap = !_showDepthMap),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -411,59 +426,68 @@ class _WallpaperPreviewScreenState extends State<WallpaperPreviewScreen> {
                                 ),
                               ),
                             ),
-                            TextButton.icon(
-                              onPressed: _installing ? null : _openStaticWallpaperSheet,
-                              icon: const Icon(Icons.image_outlined, size: 16),
-                              label: const Text('Apply a static wallpaper instead'),
-                              style: TextButton.styleFrom(
-                                foregroundColor: Colors.white.withValues(alpha: 0.7),
-                                textStyle: const TextStyle(fontSize: 12),
+                            if (!widget.wallpaper.isLiveVideo) ...[
+                              TextButton.icon(
+                                onPressed: _installing
+                                    ? null
+                                    : _openStaticWallpaperSheet,
+                                icon: const Icon(Icons.image_outlined, size: 16),
+                                label: const Text('Apply a static wallpaper instead'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor:
+                                      Colors.white.withValues(alpha: 0.7),
+                                  textStyle: const TextStyle(fontSize: 12),
+                                ),
                               ),
-                            ),
 
-                            // Secondary 3 controls: Adjust Depth, Adjust Sensitivity, Reset Position
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _ControlDockButton(
-                                    icon: Icons.layers_outlined,
-                                    label: 'Depth ${_depthScale.toStringAsFixed(1)}×',
-                                    active:
-                                        _activePanel == _ActiveControlPanel.depth,
-                                    onTap: () => setState(() {
-                                      _activePanel =
-                                          _activePanel == _ActiveControlPanel.depth
-                                              ? _ActiveControlPanel.none
-                                              : _ActiveControlPanel.depth;
-                                    }),
+                              // Secondary 3 controls: Adjust Depth, Adjust Sensitivity, Reset Position
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _ControlDockButton(
+                                      icon: Icons.layers_outlined,
+                                      label: 'Depth ${_depthScale.toStringAsFixed(1)}×',
+                                      active: _activePanel ==
+                                          _ActiveControlPanel.depth,
+                                      onTap: () => setState(() {
+                                        _activePanel =
+                                            _activePanel ==
+                                                    _ActiveControlPanel.depth
+                                                ? _ActiveControlPanel.none
+                                                : _ActiveControlPanel.depth;
+                                      }),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: _ControlDockButton(
-                                    icon: Icons.screen_rotation_alt_rounded,
-                                    label: 'Tilt ${_sensitivity.toStringAsFixed(1)}×',
-                                    active: _activePanel ==
-                                        _ActiveControlPanel.sensitivity,
-                                    onTap: () => setState(() {
-                                      _activePanel = _activePanel ==
-                                              _ActiveControlPanel.sensitivity
-                                          ? _ActiveControlPanel.none
-                                          : _ActiveControlPanel.sensitivity;
-                                    }),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _ControlDockButton(
+                                      icon: Icons.screen_rotation_alt_rounded,
+                                      label: 'Tilt ${_sensitivity.toStringAsFixed(1)}×',
+                                      active: _activePanel ==
+                                          _ActiveControlPanel.sensitivity,
+                                      onTap: () => setState(() {
+                                        _activePanel =
+                                            _activePanel ==
+                                                    _ActiveControlPanel
+                                                        .sensitivity
+                                                ? _ActiveControlPanel.none
+                                                : _ActiveControlPanel
+                                                    .sensitivity;
+                                      }),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: _ControlDockButton(
-                                    icon: Icons.center_focus_strong_outlined,
-                                    label: 'Reset',
-                                    active: false,
-                                    onTap: _resetPosition,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _ControlDockButton(
+                                      icon: Icons.center_focus_strong_outlined,
+                                      label: 'Reset',
+                                      active: false,
+                                      onTap: _resetPosition,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),

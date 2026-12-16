@@ -12,17 +12,22 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.MediaPlayer
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.Surface
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
@@ -34,14 +39,21 @@ class MainActivity : FlutterActivity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var tiltStreamHandler: NativeTiltStreamHandler
+    private lateinit var textureRegistry: TextureRegistry
+    private val videoPlayers = mutableMapOf<Long, Triple<TextureRegistry.SurfaceTextureEntry, Surface, MediaPlayer>>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        textureRegistry = flutterEngine.renderer
         tiltStreamHandler = NativeTiltStreamHandler(this, mainHandler)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, wallpaperChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "getAssetCacheDir" -> result.success(DepthWallpaperPrefs.assetCacheDir(this).absolutePath)
+                    "isNetworkConnected" -> result.success(isInternetAvailable())
+                    "createVideoPlayer" -> handleCreateVideoPlayer(call, result)
+                    "disposeVideoPlayer" -> handleDisposeVideoPlayer(call, result)
                     "applyLiveWallpaper" -> handleApplyLiveWallpaper(call, result)
                     "applyStaticWallpaper" -> handleApplyStaticWallpaper(call, result)
                     "updateLiveSettings" -> handleUpdateLiveSettings(call, result)
@@ -69,6 +81,108 @@ class MainActivity : FlutterActivity() {
             .setStreamHandler(tiltStreamHandler)
     }
 
+    private fun isInternetAvailable(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val net = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(net) ?: return false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            } else {
+                @Suppress("DEPRECATION")
+                cm.activeNetworkInfo?.isConnected == true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun handleCreateVideoPlayer(call: MethodCall, result: MethodChannel.Result) {
+        val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+        val path = (args["path"] as? String) ?: ""
+        if (path.isEmpty()) {
+            result.error("INVALID_PATH", "Missing MP4 path", null)
+            return
+        }
+        try {
+            val entry = textureRegistry.createSurfaceTexture()
+            val st = entry.surfaceTexture()
+            val surface = Surface(st)
+            var replied = false
+            val mp = MediaPlayer().apply {
+                setDataSource(path)
+                setSurface(surface)
+                isLooping = true
+                setVolume(0f, 0f)
+                setOnPreparedListener { readyMp ->
+                    try {
+                        if (readyMp.videoWidth > 0 && readyMp.videoHeight > 0) {
+                            st.setDefaultBufferSize(readyMp.videoWidth, readyMp.videoHeight)
+                        }
+                    } catch (_: Exception) {
+                    }
+                    if (!replied) {
+                        replied = true
+                        readyMp.start()
+                        result.success(
+                            mapOf(
+                                "textureId" to entry.id(),
+                                "width" to readyMp.videoWidth,
+                                "height" to readyMp.videoHeight,
+                            )
+                        )
+                    }
+                }
+                setOnErrorListener { failedMp, what, extra ->
+                    if (!replied) {
+                        replied = true
+                        videoPlayers.remove(entry.id())
+                        releaseVideoEntry(entry, surface, failedMp)
+                        result.error("VIDEO_ERROR", "MediaPlayer error $what/$extra", null)
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+            videoPlayers[entry.id()] = Triple(entry, surface, mp)
+        } catch (e: Exception) {
+            result.error("VIDEO_INIT_FAILED", e.message, null)
+        }
+    }
+
+    private fun releaseVideoEntry(
+        entry: TextureRegistry.SurfaceTextureEntry,
+        surface: Surface,
+        mp: MediaPlayer,
+    ) {
+        try {
+            if (mp.isPlaying) mp.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            mp.setSurface(null)
+            mp.reset()
+            mp.release()
+        } catch (_: Exception) {
+        }
+        try {
+            surface.release()
+            entry.release()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun handleDisposeVideoPlayer(call: MethodCall, result: MethodChannel.Result) {
+        val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+        val tid = (args["textureId"] as? Number)?.toLong()
+        if (tid != null) {
+            videoPlayers.remove(tid)?.let { (entry, surface, mp) ->
+                releaseVideoEntry(entry, surface, mp)
+            }
+        }
+        result.success(null)
+    }
+
     override fun onResume() {
         super.onResume()
         if (::tiltStreamHandler.isInitialized) {
@@ -93,6 +207,7 @@ class MainActivity : FlutterActivity() {
             fgAsset = (args["fgAsset"] as? String) ?: "",
             depthAsset = (args["depthAsset"] as? String) ?: "",
             originalAsset = (args["originalAsset"] as? String) ?: "",
+            liveVideoAsset = (args["liveVideoAsset"] as? String) ?: "",
             fgMultiplier = (args["fgMultiplier"] as? Number)?.toFloat() ?: 3.5f,
             midMultiplier = (args["midMultiplier"] as? Number)?.toFloat() ?: 2.2f,
             bgMultiplier = (args["bgMultiplier"] as? Number)?.toFloat() ?: 0.8f,
@@ -218,10 +333,15 @@ class MainActivity : FlutterActivity() {
 
                 val displayMetrics = resources.displayMetrics
                 val maxTargetDim = maxOf(displayMetrics.widthPixels, displayMetrics.heightPixels, 2160)
+                val cachedFile = DepthWallpaperPrefs.resolveLocalAssetFile(applicationContext, chosenAsset)
                 val fullPath = "flutter_assets/$chosenAsset"
 
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                assets.open(fullPath).use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (cachedFile != null) {
+                    BitmapFactory.decodeFile(cachedFile.absolutePath, bounds)
+                } else {
+                    assets.open(fullPath).use { BitmapFactory.decodeStream(it, null, bounds) }
+                }
 
                 var sample = 1
                 while ((bounds.outWidth / sample) > maxTargetDim * 1.4f ||
@@ -234,8 +354,11 @@ class MainActivity : FlutterActivity() {
                     inSampleSize = sample
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 }
-                val bitmap = assets.open(fullPath).use { BitmapFactory.decodeStream(it, null, opts) }
-                    ?: throw IllegalStateException("Failed to decode $chosenAsset")
+                val bitmap = (if (cachedFile != null) {
+                    BitmapFactory.decodeFile(cachedFile.absolutePath, opts)
+                } else {
+                    assets.open(fullPath).use { BitmapFactory.decodeStream(it, null, opts) }
+                }) ?: throw IllegalStateException("Failed to decode $chosenAsset")
 
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -301,6 +424,10 @@ class MainActivity : FlutterActivity() {
                     (prefs.getString("daily_recent_ids", "") ?: "")
                         .split('\n')
                         .filter { it.isNotEmpty() },
+                "favoriteWallpaperIds" to
+                    (prefs.getString("favorite_wallpaper_ids", "") ?: "")
+                        .split('\n')
+                        .filter { it.isNotEmpty() },
             )
         )
     }
@@ -317,6 +444,11 @@ class MainActivity : FlutterActivity() {
             .putString(
                 "daily_recent_ids",
                 ((args["recentDailyWallpaperIds"] as? List<*>)
+                    ?.filterIsInstance<String>() ?: emptyList()).joinToString("\n"),
+            )
+            .putString(
+                "favorite_wallpaper_ids",
+                ((args["favoriteWallpaperIds"] as? List<*>)
                     ?.filterIsInstance<String>() ?: emptyList()).joinToString("\n"),
             )
         val activeId = args["activeWallpaperId"] as? String
@@ -364,6 +496,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        videoPlayers.values.forEach { (entry, surface, mp) ->
+            releaseVideoEntry(entry, surface, mp)
+        }
+        videoPlayers.clear()
         if (::tiltStreamHandler.isInitialized) {
             tiltStreamHandler.shutdown()
         }

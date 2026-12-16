@@ -15,6 +15,7 @@ data class DepthWallpaperConfig(
     val fgAsset: String,
     val depthAsset: String,
     val originalAsset: String,
+    val liveVideoAsset: String = "",
     val fgMultiplier: Float,
     val midMultiplier: Float,
     val bgMultiplier: Float,
@@ -28,6 +29,7 @@ object DepthWallpaperPrefs {
     const val PREFS_NAME = "depth_live_wallpaper_prefs"
     const val ACTION_CONFIG_UPDATED = "com.example.wallpaper2.WALLPAPER_CONFIG_UPDATED"
     private const val CONFIG_FILE_NAME = "depth_live_config.json"
+    private const val ASSET_CACHE_DIR_NAME = "depth_assets_cache"
 
     private const val KEY_ID = "selected_id"
     private const val KEY_TITLE = "selected_title"
@@ -36,12 +38,30 @@ object DepthWallpaperPrefs {
     private const val KEY_FG = "fg_asset"
     private const val KEY_DEPTH = "depth_asset"
     private const val KEY_ORIGINAL = "original_asset"
+    private const val KEY_LIVE_VIDEO = "live_video_asset"
     private const val KEY_FG_MULT = "fg_multiplier"
     private const val KEY_MID_MULT = "mid_multiplier"
     private const val KEY_BG_MULT = "bg_multiplier"
     private const val KEY_DEPTH_INTENSITY = "depth_intensity"
     private const val KEY_DEPTH_SCALE = "depth_scale"
     private const val KEY_SENSITIVITY = "sensitivity"
+
+    fun assetCacheDir(context: Context): File =
+        File(context.applicationContext.filesDir, ASSET_CACHE_DIR_NAME).apply { mkdirs() }
+
+    fun resolveLocalAssetFile(context: Context, assetRelativePath: String): File? {
+        val norm = assetRelativePath.replace('\\', '/').trimStart('/')
+        if (norm.isEmpty()) return null
+        val direct = File(norm)
+        if (direct.isAbsolute && direct.exists() && direct.length() > 0) {
+            return direct
+        }
+        val cached = File(assetCacheDir(context), norm)
+        if (cached.exists() && cached.length() > 0) {
+            return cached
+        }
+        return null
+    }
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -68,6 +88,7 @@ object DepthWallpaperPrefs {
             .putString(KEY_FG, config.fgAsset)
             .putString(KEY_DEPTH, config.depthAsset)
             .putString(KEY_ORIGINAL, config.originalAsset)
+            .putString(KEY_LIVE_VIDEO, config.liveVideoAsset)
             .putFloat(KEY_FG_MULT, config.fgMultiplier)
             .putFloat(KEY_MID_MULT, config.midMultiplier)
             .putFloat(KEY_BG_MULT, config.bgMultiplier)
@@ -107,6 +128,7 @@ object DepthWallpaperPrefs {
                 fgAsset = p.getString(KEY_FG, "") ?: "",
                 depthAsset = p.getString(KEY_DEPTH, "") ?: "",
                 originalAsset = p.getString(KEY_ORIGINAL, "") ?: "",
+                liveVideoAsset = p.getString(KEY_LIVE_VIDEO, "") ?: "",
                 fgMultiplier = p.getFloat(KEY_FG_MULT, 3.5f),
                 midMultiplier = p.getFloat(KEY_MID_MULT, 2.2f),
                 bgMultiplier = p.getFloat(KEY_BG_MULT, 0.8f),
@@ -134,6 +156,7 @@ object DepthWallpaperPrefs {
                 fgAsset = manifestCfg.fgAsset.ifEmpty { cfg.fgAsset },
                 depthAsset = manifestCfg.depthAsset.ifEmpty { cfg.depthAsset },
                 originalAsset = manifestCfg.originalAsset.ifEmpty { cfg.originalAsset },
+                liveVideoAsset = manifestCfg.liveVideoAsset.ifEmpty { cfg.liveVideoAsset },
                 fgMultiplier = manifestCfg.fgMultiplier,
                 midMultiplier = manifestCfg.midMultiplier,
                 bgMultiplier = manifestCfg.bgMultiplier,
@@ -156,6 +179,7 @@ object DepthWallpaperPrefs {
                 put(KEY_FG, config.fgAsset)
                 put(KEY_DEPTH, config.depthAsset)
                 put(KEY_ORIGINAL, config.originalAsset)
+                put(KEY_LIVE_VIDEO, config.liveVideoAsset)
                 put(KEY_FG_MULT, config.fgMultiplier.toDouble())
                 put(KEY_MID_MULT, config.midMultiplier.toDouble())
                 put(KEY_BG_MULT, config.bgMultiplier.toDouble())
@@ -190,6 +214,7 @@ object DepthWallpaperPrefs {
                 fgAsset = obj.optString(KEY_FG, ""),
                 depthAsset = obj.optString(KEY_DEPTH, ""),
                 originalAsset = obj.optString(KEY_ORIGINAL, ""),
+                liveVideoAsset = obj.optString(KEY_LIVE_VIDEO, ""),
                 fgMultiplier = obj.optDouble(KEY_FG_MULT, 3.5).toFloat(),
                 midMultiplier = obj.optDouble(KEY_MID_MULT, 2.2).toFloat(),
                 bgMultiplier = obj.optDouble(KEY_BG_MULT, 0.8).toFloat(),
@@ -213,19 +238,30 @@ object DepthWallpaperPrefs {
         }
     }
 
+    private fun openManifestJsonText(context: Context): String? {
+        val cachedManifest = resolveLocalAssetFile(context, "assets/manifest.json")
+        if (cachedManifest != null) {
+            return cachedManifest.readText()
+        }
+        return try {
+            context.assets.open("flutter_assets/assets/manifest.json").bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun loadFromManifestById(context: Context, targetId: String): DepthWallpaperConfig? {
         return try {
-            context.assets.open("flutter_assets/assets/manifest.json").bufferedReader().use { reader ->
-                val root = JSONObject(reader.readText())
-                val arr = root.optJSONArray("wallpapers") ?: return null
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    if (obj.optString("id") == targetId) {
-                        return parseManifestEntry(obj)
-                    }
+            val raw = openManifestJsonText(context) ?: return null
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray("wallpapers") ?: return null
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                if (obj.optString("id") == targetId) {
+                    return parseManifestEntry(obj)
                 }
-                null
             }
+            null
         } catch (_: Exception) {
             null
         }
@@ -233,8 +269,9 @@ object DepthWallpaperPrefs {
 
     private fun loadDefaultFromManifest(context: Context): DepthWallpaperConfig {
         try {
-            context.assets.open("flutter_assets/assets/manifest.json").bufferedReader().use { reader ->
-                val root = JSONObject(reader.readText())
+            val raw = openManifestJsonText(context)
+            if (raw != null) {
+                val root = JSONObject(raw)
                 val arr = root.optJSONArray("wallpapers")
                 if (arr != null && arr.length() > 0) {
                     var chosen = arr.getJSONObject(0)
@@ -261,6 +298,7 @@ object DepthWallpaperPrefs {
             fgAsset = "",
             depthAsset = "",
             originalAsset = "",
+            liveVideoAsset = "",
             fgMultiplier = 3.5f,
             midMultiplier = 2.2f,
             bgMultiplier = 0.8f,
@@ -281,6 +319,7 @@ object DepthWallpaperPrefs {
             fgAsset = layers.optString("foreground", ""),
             depthAsset = chosen.optString("depth_map", ""),
             originalAsset = chosen.optString("original_asset", ""),
+            liveVideoAsset = chosen.optString("live_video", ""),
             fgMultiplier = profile.optDouble("fg_multiplier", 3.5).toFloat(),
             midMultiplier = profile.optDouble("mid_multiplier", 2.2).toFloat(),
             bgMultiplier = profile.optDouble("bg_multiplier", 0.8).toFloat(),

@@ -3,21 +3,28 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../models/wallpaper_model.dart';
+import 'remote_asset_cache.dart';
 
-/// Loads processed wallpaper metadata from `assets/manifest.json` and persists
-/// lightweight local user preferences via Android SharedPreferences channel (no database).
+/// Loads processed wallpaper metadata from the remote CDN manifest (cached on disk)
+/// and persists lightweight local preferences via Android SharedPreferences (no database).
 class WallpaperRepository {
-  static const _manifestAssetPath = 'assets/manifest.json';
+  WallpaperRepository({RemoteAssetCache? assetCache})
+    : _assetCache = assetCache ?? RemoteAssetCache();
+
   static const MethodChannel _prefsChannel = MethodChannel(
     'com.example.wallpaper2/wallpaper',
   );
+
+  final RemoteAssetCache _assetCache;
+  RemoteAssetCache get assetCache => _assetCache;
 
   WallpaperManifestSummary? _cachedManifest;
   AppParallaxSettings _memorySettings = const AppParallaxSettings();
   final Map<String, ({double depthScale, double sensitivity})>
   _memoryOverrides = {};
 
-  /// Loads and caches the manifest, discovering any unmanifested PNGs as fallback.
+  /// Loads and caches the manifest remotely when online, or from persistent disk
+  /// cache when offline. Throws [NetworkUnavailableException] when offline without cache.
   Future<WallpaperManifestSummary> loadManifest({
     bool forceRefresh = false,
   }) async {
@@ -25,7 +32,13 @@ class WallpaperRepository {
       return _cachedManifest!;
     }
 
-    final raw = await rootBundle.loadString(_manifestAssetPath);
+    final res = await _assetCache.loadManifestString(
+      forceRefresh: forceRefresh,
+    );
+    final raw = res.content;
+    final loadedFromCache = res.fromCache;
+    final offlineRefreshFailed = res.offlineRefreshFailed;
+
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     final rawList = (decoded['wallpapers'] as List<dynamic>?) ?? const [];
 
@@ -33,92 +46,6 @@ class WallpaperRepository {
         .whereType<Map<String, dynamic>>()
         .map(WallpaperItem.fromJson)
         .toList();
-
-    // Safety net: verify no supported image in assets/images/ or assets/more_images/
-    // is missing from the gallery (ignoring known duplicates already represented).
-    try {
-      final assetManifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-      final knownOriginals = items.map((e) => e.originalAsset).toSet();
-      final knownFilenames = items
-          .map((e) => e.originalFilename.toLowerCase())
-          .toSet();
-      final knownStems = items
-          .map(
-            (e) => e.originalFilename
-                .replaceFirst(RegExp(r'\.[^.]+$'), '')
-                .toLowerCase(),
-          )
-          .toSet();
-      const supportedExts = ['.png', '.jpg', '.jpeg', '.webp'];
-      final allAssets = assetManifest.listAssets();
-      for (final assetPath in allAssets) {
-        final inSourceDir =
-            assetPath.startsWith('assets/images/') ||
-            assetPath.startsWith('assets/more_images/') ||
-            assetPath.startsWith('assets/extra_images/');
-        final lower = assetPath.toLowerCase();
-        final isSupported = supportedExts.any(lower.endsWith);
-        if (inSourceDir && isSupported && !knownOriginals.contains(assetPath)) {
-          final filename = assetPath.split('/').last;
-          final stem = filename.replaceFirst(RegExp(r'\.[^.]+$'), '');
-          final cleanStem = stem
-              .replaceAll(RegExp(r'\s*\(\d+\)$'), '')
-              .replaceAll(RegExp(r'\s+copy$', caseSensitive: false), '')
-              .toLowerCase();
-          if (knownFilenames.contains(filename.toLowerCase()) ||
-              knownStems.contains(cleanStem)) {
-            continue;
-          }
-          final slug = stem.toLowerCase().replaceAll(' ', '-');
-          final title = slug
-              .split('-')
-              .where((w) => w.isNotEmpty)
-              .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
-              .join(' ');
-          items.add(
-            WallpaperItem(
-              id: slug,
-              title: title,
-              category: 'Artwork',
-              composition: 'general',
-              originalFilename: filename,
-              originalAsset: assetPath,
-              width: 1080,
-              height: 1920,
-              aspectRatio: 1080 / 1920,
-              fileSizeBytes: 0,
-              hasTransparency: false,
-              layerWidth: 1080,
-              layerHeight: 1920,
-              depthMap: '',
-              thumbnail: assetPath,
-              layers: WallpaperLayers(
-                background: assetPath,
-                midground: '',
-                foreground: '',
-              ),
-              depthProfile: const DepthProfile(
-                fgMultiplier: 3.5,
-                midMultiplier: 2.2,
-                bgMultiplier: 0.8,
-                depthIntensity: 0.96,
-                depthGamma: 1.0,
-                softBlend: false,
-                fgCoverage: 0.0,
-                midCoverage: 0.0,
-                notes: 'Direct original asset fallback.',
-              ),
-              depthModel: 'Unprocessed-Fallback',
-              processingStatus: 'fallback_simulated',
-            ),
-          );
-          knownOriginals.add(assetPath);
-          knownStems.add(cleanStem);
-        }
-      }
-    } catch (_) {
-      // AssetManifest lookup is defensive only; manifest.json remains primary source.
-    }
 
     final summary = WallpaperManifestSummary(
       totalImages: (decoded['total_images'] as num?)?.toInt() ?? items.length,
@@ -128,8 +55,16 @@ class WallpaperRepository {
       fallbackCount: (decoded['fallback_count'] as num?)?.toInt() ?? 0,
       failedCount: (decoded['failed_count'] as num?)?.toInt() ?? 0,
       depthModel:
-          (decoded['depth_model'] as String?) ?? 'Depth-Anything-V2-Small',
+          (decoded['depth_model'] as String?) ?? 'Depth-Anything-V2-Base',
       wallpapers: items,
+      parallaxCount:
+          (decoded['parallax_count'] as num?)?.toInt() ??
+          items.where((w) => !w.isLiveVideo).length,
+      liveVideoCount:
+          (decoded['live_video_count'] as num?)?.toInt() ??
+          items.where((w) => w.isLiveVideo).length,
+      loadedFromCache: loadedFromCache,
+      offlineRefreshFailed: offlineRefreshFailed,
     );
     _cachedManifest = summary;
     return summary;
@@ -172,6 +107,11 @@ class WallpaperRepository {
                   ?.whereType<String>()
                   .toList(growable: false) ??
               const [],
+          favoriteWallpaperIds:
+              (res['favoriteWallpaperIds'] as List<dynamic>?)
+                  ?.whereType<String>()
+                  .toList(growable: false) ??
+              const [],
         );
       }
     } catch (_) {
@@ -192,6 +132,7 @@ class WallpaperRepository {
         'dailyWallpaperId': settings.dailyWallpaperId,
         'dailySelectionDate': settings.dailySelectionDate,
         'recentDailyWallpaperIds': settings.recentDailyWallpaperIds,
+        'favoriteWallpaperIds': settings.favoriteWallpaperIds,
       });
     } catch (_) {
       // Safe no-op in tests.

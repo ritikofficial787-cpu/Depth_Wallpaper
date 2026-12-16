@@ -40,5 +40,5 @@
 
   <!-- Button Typography -->
   <text x="84" y="34" fill="#F8FAFC" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" letter-spacing="0.8">DOWNLOAD FOR ANDROID</text>
-  <text x="84" y="55" fill="#7DD3FC" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="0.4">v1.0.0 APK  |  263 Offline Wallpapers  |  No Internet Needed</text>
+  <text x="84" y="55" fill="#7DD3FC" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.4">v1.1.0 APK (48.4 MB)  |  318 3D + 88 Live MP4s  |  Online CDN + Cache</text>
 </svg>

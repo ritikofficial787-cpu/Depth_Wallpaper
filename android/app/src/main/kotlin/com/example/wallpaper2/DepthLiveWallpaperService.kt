@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -15,7 +16,8 @@ import android.view.SurfaceHolder
 /**
  * Native Android Live Wallpaper service running in dedicated `:wallpaper` process,
  * managing independent hardware sensors, automatic sensor health recovery, cross-process
- * config hot-reload, and multi-layer OpenGL ES 2.0 parallax rendering.
+ * config hot-reload, multi-layer OpenGL ES 2.0 3D parallax rendering, and native
+ * hardware-decoded MP4 video loop playback for live video wallpapers.
  */
 class DepthLiveWallpaperService : WallpaperService() {
 
@@ -34,6 +36,11 @@ class DepthLiveWallpaperService : WallpaperService() {
         private var renderHandler: Handler? = null
         private var renderer: ParallaxGlRenderer? = null
         private var tiltController: SensorTiltController? = null
+
+        private var mediaPlayer: MediaPlayer? = null
+        private var activeVideoPath: String? = null
+        private var mediaPrepared = false
+        private var latestHolder: SurfaceHolder? = null
 
         @Volatile
         private var surfaceReady = false
@@ -63,6 +70,10 @@ class DepthLiveWallpaperService : WallpaperService() {
             }
         }
 
+        private fun isVideoConfig(cfg: DepthWallpaperConfig): Boolean =
+            cfg.liveVideoAsset.isNotEmpty() &&
+                DepthWallpaperPrefs.resolveLocalAssetFile(applicationContext, cfg.liveVideoAsset) != null
+
         private fun reloadConfig(reason: String) {
             val updated = DepthWallpaperPrefs.loadConfig(applicationContext)
             config = updated
@@ -70,28 +81,138 @@ class DepthLiveWallpaperService : WallpaperService() {
             tiltController?.sensitivity = updated.sensitivity
             Log.i(
                 TAG,
-                "Native config loaded ($reason): id=${updated.id} fg=${updated.fgMultiplier} mid=${updated.midMultiplier} bg=${updated.bgMultiplier} sens=${updated.sensitivity} scale=${updated.depthScale}"
+                "Native config loaded ($reason): id=${updated.id} video=${updated.liveVideoAsset} " +
+                    "fg=${updated.fgMultiplier} mid=${updated.midMultiplier} bg=${updated.bgMultiplier} " +
+                    "sens=${updated.sensitivity} scale=${updated.depthScale}"
             )
             reconcileActiveState("config_$reason")
         }
 
+        private fun releaseVideoPlayer() {
+            val mp = mediaPlayer
+            mediaPlayer = null
+            activeVideoPath = null
+            mediaPrepared = false
+            if (mp != null) {
+                try {
+                    if (mp.isPlaying) mp.stop()
+                } catch (_: Exception) {
+                }
+                try {
+                    mp.setSurface(null)
+                } catch (_: Exception) {
+                }
+                try {
+                    mp.reset()
+                    mp.release()
+                } catch (_: Exception) {
+                }
+                Log.i(TAG, "Native live video player released")
+            }
+        }
+
+        private fun ensureVideoPlayback(cfg: DepthWallpaperConfig, visibleNow: Boolean) {
+            val holder = latestHolder ?: return
+            if (holder.surface?.isValid != true) return
+            val videoFile = DepthWallpaperPrefs.resolveLocalAssetFile(
+                applicationContext,
+                cfg.liveVideoAsset,
+            ) ?: return
+
+            if (mediaPlayer != null && activeVideoPath == videoFile.absolutePath) {
+                try {
+                    mediaPlayer?.setSurface(holder.surface)
+                    if (mediaPrepared) {
+                        if (visibleNow && mediaPlayer?.isPlaying == false) {
+                            mediaPlayer?.start()
+                        } else if (!visibleNow && mediaPlayer?.isPlaying == true) {
+                            mediaPlayer?.pause()
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Video resume error, reinitializing: ${e.message}")
+                    releaseVideoPlayer()
+                }
+                if (mediaPlayer != null) return
+            }
+
+            releaseVideoPlayer()
+            renderer?.releaseEgl()
+
+            try {
+                val mp = MediaPlayer().apply {
+                    setDataSource(videoFile.absolutePath)
+                    setSurface(holder.surface)
+                    isLooping = true
+                    setVolume(0f, 0f)
+                    setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+                    setOnPreparedListener { readyMp ->
+                        mediaPrepared = true
+                        if ((engineVisible || isVisible) && latestHolder?.surface?.isValid == true) {
+                            try {
+                                readyMp.start()
+                            } catch (_: Exception) {
+                            }
+                        }
+                        Log.i(TAG, "Native live video prepared: ${videoFile.name}")
+                    }
+                    setOnErrorListener { _, what, extra ->
+                        Log.w(TAG, "Native MediaPlayer error what=$what extra=$extra")
+                        releaseVideoPlayer()
+                        true
+                    }
+                    prepareAsync()
+                }
+                mediaPlayer = mp
+                activeVideoPath = videoFile.absolutePath
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed starting native live video: ${e.message}")
+                releaseVideoPlayer()
+            }
+        }
+
         private fun reconcileActiveState(reason: String) {
             val visibleNow = engineVisible || isVisible
-            val shouldRun = surfaceReady && visibleNow
-            if (shouldRun) {
-                tiltController?.sensitivity = config.sensitivity
-                tiltController?.start()
-                renderHandler?.removeCallbacks(renderRunnable)
-                renderHandler?.post(renderRunnable)
-            } else {
-                if (!visibleNow) {
-                    tiltController?.stop()
+            val activeCfg = config
+            val videoMode = isVideoConfig(activeCfg)
+
+            renderHandler?.removeCallbacks(renderRunnable)
+            if (videoMode) {
+                tiltController?.stop()
+                renderHandler?.post {
+                    if (surfaceReady && latestHolder?.surface?.isValid == true) {
+                        ensureVideoPlayback(activeCfg, visibleNow)
+                    } else if (!visibleNow) {
+                        try {
+                            if (mediaPlayer?.isPlaying == true) {
+                                mediaPlayer?.pause()
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
                 }
-                renderHandler?.removeCallbacks(renderRunnable)
+            } else {
+                renderHandler?.post {
+                    releaseVideoPlayer()
+                    val holder = latestHolder
+                    if (surfaceReady && holder != null && holder.surface?.isValid == true) {
+                        if (visibleNow) {
+                            tiltController?.sensitivity = activeCfg.sensitivity
+                            tiltController?.start()
+                            renderHandler?.removeCallbacks(renderRunnable)
+                            renderHandler?.post(renderRunnable)
+                        } else {
+                            tiltController?.stop()
+                            renderer?.drawFrame(activeCfg, 0f, 0f)
+                        }
+                    } else if (!visibleNow) {
+                        tiltController?.stop()
+                    }
+                }
             }
             Log.i(
                 TAG,
-                "Engine state reconciled ($reason): isPreview=$isPreview surfaceReady=$surfaceReady visible=$visibleNow shouldRun=$shouldRun"
+                "Engine state reconciled ($reason): videoMode=$videoMode isPreview=$isPreview surfaceReady=$surfaceReady visible=$visibleNow"
             )
         }
 
@@ -99,6 +220,8 @@ class DepthLiveWallpaperService : WallpaperService() {
             override fun run() {
                 renderHandler?.removeCallbacks(this)
                 if (!surfaceReady || !(engineVisible || isVisible)) return
+                val activeConfig = config
+                if (isVideoConfig(activeConfig)) return
 
                 val now = SystemClock.uptimeMillis()
                 val dt = if (lastFrameMs == 0L) 0.016f else ((now - lastFrameMs) / 1000f)
@@ -109,11 +232,11 @@ class DepthLiveWallpaperService : WallpaperService() {
                     val diskTs = DepthWallpaperPrefs.configFileTimestamp(applicationContext)
                     if (diskTs != 0L && diskTs != knownConfigTimestamp) {
                         reloadConfig("disk_sync")
+                        return
                     }
                     tiltController?.ensureHealthy()
                 }
 
-                val activeConfig = config
                 val controller = tiltController
                 controller?.sensitivity = activeConfig.sensitivity
                 val (tx, ty) = controller?.step(dt) ?: (0f to 0f)
@@ -145,6 +268,7 @@ class DepthLiveWallpaperService : WallpaperService() {
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             Log.i(TAG, "DepthEngine onCreate (isPreview=$isPreview)")
+            latestHolder = surfaceHolder
             tiltController = SensorTiltController(applicationContext)
             renderer = ParallaxGlRenderer(applicationContext)
             renderThread = HandlerThread("DepthWallpaperGL").apply { start() }
@@ -164,21 +288,31 @@ class DepthLiveWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            latestHolder = holder
             config = DepthWallpaperPrefs.loadConfig(applicationContext)
             knownConfigTimestamp = DepthWallpaperPrefs.configFileTimestamp(applicationContext)
             val visibleNow = isVisible || engineVisible
             Log.i(TAG, "onSurfaceCreated (isPreview=$isPreview visible=$visibleNow id=${config.id})")
             renderHandler?.post {
-                val ok = renderer?.initEgl(holder) == true
-                surfaceReady = ok
-                if (ok) {
-                    renderer?.drawFrame(config, 0f, 0f)
-                    if (engineVisible || isVisible) {
-                        lastFrameMs = 0L
-                        tiltController?.sensitivity = config.sensitivity
-                        tiltController?.start()
-                        renderHandler?.removeCallbacks(renderRunnable)
-                        renderHandler?.post(renderRunnable)
+                val cfg = config
+                if (isVideoConfig(cfg)) {
+                    surfaceReady = holder.surface?.isValid == true
+                    if (surfaceReady) {
+                        ensureVideoPlayback(cfg, visibleNow)
+                    }
+                } else {
+                    releaseVideoPlayer()
+                    val ok = renderer?.initEgl(holder) == true
+                    surfaceReady = ok
+                    if (ok) {
+                        renderer?.drawFrame(cfg, 0f, 0f)
+                        if (visibleNow) {
+                            lastFrameMs = 0L
+                            tiltController?.sensitivity = cfg.sensitivity
+                            tiltController?.start()
+                            renderHandler?.removeCallbacks(renderRunnable)
+                            renderHandler?.post(renderRunnable)
+                        }
                     }
                 }
             }
@@ -186,19 +320,29 @@ class DepthLiveWallpaperService : WallpaperService() {
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
+            latestHolder = holder
             Log.i(TAG, "onSurfaceChanged ${width}x${height} (isPreview=$isPreview visible=${engineVisible || isVisible})")
             renderHandler?.post {
-                renderer?.onSurfaceChanged(width, height)
-                if (!surfaceReady && holder.surface?.isValid == true) {
-                    surfaceReady = renderer?.initEgl(holder) == true
-                }
-                if (surfaceReady) {
-                    if (engineVisible || isVisible) {
-                        tiltController?.start()
-                        renderHandler?.removeCallbacks(renderRunnable)
-                        renderHandler?.post(renderRunnable)
-                    } else {
-                        renderer?.drawFrame(config, 0f, 0f)
+                val cfg = config
+                if (isVideoConfig(cfg)) {
+                    surfaceReady = holder.surface?.isValid == true
+                    if (surfaceReady) {
+                        ensureVideoPlayback(cfg, engineVisible || isVisible)
+                    }
+                } else {
+                    releaseVideoPlayer()
+                    renderer?.onSurfaceChanged(width, height)
+                    if (!surfaceReady && holder.surface?.isValid == true) {
+                        surfaceReady = renderer?.initEgl(holder) == true
+                    }
+                    if (surfaceReady) {
+                        if (engineVisible || isVisible) {
+                            tiltController?.start()
+                            renderHandler?.removeCallbacks(renderRunnable)
+                            renderHandler?.post(renderRunnable)
+                        } else {
+                            renderer?.drawFrame(cfg, 0f, 0f)
+                        }
                     }
                 }
             }
@@ -206,20 +350,30 @@ class DepthLiveWallpaperService : WallpaperService() {
 
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
             super.onSurfaceRedrawNeeded(holder)
+            latestHolder = holder
             config = DepthWallpaperPrefs.loadConfig(applicationContext)
             knownConfigTimestamp = DepthWallpaperPrefs.configFileTimestamp(applicationContext)
             renderHandler?.post {
-                if (!surfaceReady && holder.surface?.isValid == true) {
-                    surfaceReady = renderer?.initEgl(holder) == true
-                }
-                if (surfaceReady) {
-                    if (engineVisible || isVisible) {
-                        lastFrameMs = 0L
-                        tiltController?.start()
-                        renderHandler?.removeCallbacks(renderRunnable)
-                        renderHandler?.post(renderRunnable)
-                    } else {
-                        renderer?.drawFrame(config, 0f, 0f)
+                val cfg = config
+                if (isVideoConfig(cfg)) {
+                    surfaceReady = holder.surface?.isValid == true
+                    if (surfaceReady) {
+                        ensureVideoPlayback(cfg, engineVisible || isVisible)
+                    }
+                } else {
+                    releaseVideoPlayer()
+                    if (!surfaceReady && holder.surface?.isValid == true) {
+                        surfaceReady = renderer?.initEgl(holder) == true
+                    }
+                    if (surfaceReady) {
+                        if (engineVisible || isVisible) {
+                            lastFrameMs = 0L
+                            tiltController?.start()
+                            renderHandler?.removeCallbacks(renderRunnable)
+                            renderHandler?.post(renderRunnable)
+                        } else {
+                            renderer?.drawFrame(cfg, 0f, 0f)
+                        }
                     }
                 }
             }
@@ -246,7 +400,6 @@ class DepthLiveWallpaperService : WallpaperService() {
             yPixelOffset: Int,
         ) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset)
-            // Single-page launchers often pass xOffset=0 with step<=0/1; only apply offset for multi-page swiping.
             homeOffsetX = if (xOffsetStep > 0f && xOffsetStep < 1f) {
                 ((xOffset - 0.5f) * 0.22f).coerceIn(-0.22f, 0.22f)
             } else {
@@ -261,6 +414,7 @@ class DepthLiveWallpaperService : WallpaperService() {
             tiltController?.stop()
             renderHandler?.removeCallbacks(renderRunnable)
             renderHandler?.post {
+                releaseVideoPlayer()
                 renderer?.releaseEgl()
             }
         }
@@ -279,6 +433,7 @@ class DepthLiveWallpaperService : WallpaperService() {
             tiltController?.stop()
             renderHandler?.removeCallbacks(renderRunnable)
             renderHandler?.post {
+                releaseVideoPlayer()
                 renderer?.releaseEgl()
                 renderThread?.quitSafely()
             }

@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../models/wallpaper_model.dart';
+import '../services/remote_asset_cache.dart';
+import 'cached_asset_image.dart';
 
-/// Premium minimal gallery card showing wallpaper thumbnail, subtle 3D badge,
+/// Premium minimal gallery card showing wallpaper thumbnail, subtle 3D/LIVE badge,
 /// and clean dark typography.
 class WallpaperCard extends StatelessWidget {
   const WallpaperCard({
     super.key,
     required this.wallpaper,
     required this.onTap,
+    this.assetCache,
     this.isActiveLive = false,
   });
 
   final WallpaperItem wallpaper;
   final VoidCallback onTap;
+  final RemoteAssetCache? assetCache;
   final bool isActiveLive;
 
   @override
@@ -39,33 +43,12 @@ class WallpaperCard extends StatelessWidget {
             children: [
               Hero(
                 tag: 'wallpaper_${wallpaper.id}',
-                child: Image.asset(
-                  wallpaper.displayThumbnail,
+                child: CachedAssetImage(
+                  assetPath: wallpaper.displayThumbnail,
+                  assetCache: assetCache ?? RemoteAssetCache(),
                   fit: BoxFit.cover,
                   cacheWidth: 580,
                   filterQuality: FilterQuality.medium,
-                  frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                    if (wasSynchronouslyLoaded || frame != null) {
-                      return child;
-                    }
-                    return Container(
-                      color: const Color(0xFF13161E),
-                      child: const Center(
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.6,
-                            color: Colors.white24,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  errorBuilder: (_, _, _) => const ColoredBox(
-                    color: Color(0xFF141720),
-                    child: Icon(Icons.broken_image_outlined, color: Colors.white24),
-                  ),
                 ),
               ),
               // Subtle bottom legibility gradient
@@ -102,20 +85,24 @@ class WallpaperCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.layers_rounded,
+                          wallpaper.isLiveVideo
+                              ? Icons.play_circle_outline_rounded
+                              : Icons.layers_rounded,
                           size: 10,
-                          color: wallpaper.isAiDepth
+                          color: wallpaper.isLiveVideo || wallpaper.isAiDepth
                               ? const Color(0xFF7CE7FF)
                               : Colors.amberAccent,
                         ),
                         const SizedBox(width: 3),
                         Text(
-                          isActiveLive ? 'LIVE' : '3D',
+                          wallpaper.isLiveVideo
+                              ? 'LIVE'
+                              : (isActiveLive ? 'LIVE' : '3D'),
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
-                            color: isActiveLive
+                            color: wallpaper.isLiveVideo || isActiveLive
                                 ? const Color(0xFF7CE7FF)
                                 : Colors.white.withValues(alpha: 0.9),
                           ),
