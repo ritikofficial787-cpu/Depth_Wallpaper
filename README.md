@@ -4,23 +4,23 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-Download%20APK%20v1.1.0-475569?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"/>
-  <img src="https://img.shields.io/badge/Catalog-346%20Wallpapers-64748B?style=for-the-badge" alt="346 Wallpapers"/>
-  <img src="https://img.shields.io/badge/Live%20Video-7%20Looping%20MP4-334155?style=for-the-badge" alt="7 Live MP4 Wallpapers"/>
+  <img src="https://img.shields.io/badge/Catalog-406%20Wallpapers-64748B?style=for-the-badge" alt="406 Wallpapers"/>
+  <img src="https://img.shields.io/badge/Live%20Video-88%20Looping%20MP4-334155?style=for-the-badge" alt="88 Live MP4 Wallpapers"/>
   <img src="https://img.shields.io/badge/Engine-Flutter%20GLSL%20%2B%20Kotlin%20GLES-1E293B?style=for-the-badge" alt="Engine"/>
-  <img src="https://img.shields.io/badge/APK%20Size-45.8%20MB%20Slim-0F172A?style=for-the-badge" alt="45.8 MB Slim APK"/>
+  <img src="https://img.shields.io/badge/APK%20Size-48.4%20MB%20Slim-0F172A?style=for-the-badge" alt="48.4 MB Slim APK"/>
 </p>
 
 <div align="center">
   <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">
-    <img src="docs/media/download_android.svg" alt="Download DEPTH v1.1.0 APK for Android (346 3D & Live Wallpapers)"/>
+    <img src="docs/media/download_android.svg" alt="Download DEPTH v1.1.0 APK for Android (406 3D & Live Wallpapers)"/>
   </a>
   <br/>
-  <sub>Direct Android APK Download (<a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">app-release.apk</a>, 45.8 MB)  |  339 Full HD+ 3D Parallax + 7 Looping Live MP4s  |  Online CDN with Persistent Disk Cache</sub>
+  <sub>Direct Android APK Download (<a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">app-release.apk</a>, 48.4 MB)  |  318 Full HD+ 3D Parallax + 88 Looping Live MP4s  |  Online CDN with Persistent Disk Cache</sub>
 </div>
 
 <br/>
 
-**DEPTH** is an Android Flutter 3D parallax and live wallpaper application featuring **346 curated wallpapers** (**339 Full HD+ 3D depth parallax scenes** and **7 looping live MP4 wallpapers**) streamed on demand over GitHub Raw CDN with persistent on-device disk caching, keeping the installable APK at **45.8 MB** (down from 371.9 MB). Powered by local AI depth estimation, multi-layer texture synthesis, custom GLSL depth warping, and a native Kotlin OpenGL ES 2.0 + MediaPlayer `WallpaperService`, both 3D parallax and live video wallpapers continue running on your Android Home Screen even when the app is closed.
+**DEPTH** is an Android Flutter 3D parallax and live wallpaper application featuring **406 curated unique wallpapers** (**318 Full HD+ 3D depth parallax scenes** and **88 looping live MP4 wallpapers**) streamed on demand over GitHub Raw CDN with LIFO viewport-priority queueing and persistent on-device disk caching, keeping the installable APK at **48.4 MB** (`50,704,103` bytes). Powered by local AI depth estimation, 7-level pull-push harmonic texture synthesis, custom GLSL depth warping, and a native Kotlin OpenGL ES 2.0 + hardware `MediaPlayer` `WallpaperService`, both 3D parallax and looping live video wallpapers continue running on your Android Home Screen even when the app is closed.
 
 <div align="center">
   <img src="docs/media/depth_divider.svg" alt="" width="100%"/>
@@ -36,10 +36,20 @@ Tilting the device drives smooth spring-damped gyroscope and accelerometer physi
   <sub>Full-resolution 60fps MP4 demo: <a href="docs/media/parallax_showcase.mp4">Download or Watch parallax_showcase.mp4</a></sub>
 </div>
 
+### Native Live Video Wallpapers Demo
+
+Dedicated `Live` category featuring **88 looping H.264 MP4 wallpapers** extracted cleanly with preserved frame rates and aspect ratios, played through Flutter `TextureRegistry` in-app and native Android `WallpaperService` + hardware `MediaPlayer` on the Home Screen.
+
+<div align="center">
+  <img src="docs/media/live_wallpaper_demo.gif" alt="DEPTH 88 Native Live MP4 Wallpapers Demo" width="100%"/>
+  <br/>
+  <sub>Full-resolution MP4 demo: <a href="docs/media/live_wallpaper_demo.mp4">Download or Watch live_wallpaper_demo.mp4</a></sub>
+</div>
+
 ### Multi-Category Gallery Motion
 
 <div align="center">
-  <img src="docs/media/gallery_motion.gif" alt="DEPTH 346 Wallpaper Gallery Motion Mosaic" width="100%"/>
+  <img src="docs/media/gallery_motion.gif" alt="DEPTH 406 Wallpaper Gallery Motion Mosaic" width="100%"/>
   <br/>
   <sub>Full-resolution 60fps MP4 demo: <a href="docs/media/gallery_motion.mp4">Download or Watch gallery_motion.mp4</a></sub>
 </div>
@@ -64,11 +74,11 @@ Tilting the device drives smooth spring-damped gyroscope and accelerometer physi
 
 ### Key Engineering Details
 
-- **Coherent Multi-Mode Segmentation**: Classifies scenes into `isolated_hero`, `continuous`, and `multi_plane` compositions so portraits, glowing silhouettes, split-panel anime posters, and continuous landscapes never slice faces or distort panel borders during motion.
-- **Guard-Eroded Texture Reconstruction**: Dilates a safety guard outside separated foreground subjects before running harmonic Navier-Stokes / Telea fill paired with clamped micro-grain texture transfer, eliminating double outlines and halo clones behind moving subjects.
-- **Vignette & OLED Repair**: Automatically corrects dark-halo perimeter depth inversions on high-contrast cosmic and mythology portraits (`Depth-Anything-V2-Base` + guided RGB edge snapping).
-- **Local AI Super-Resolution & Cleanup**: Upscales sub-Full-HD inputs locally via `RealESRGAN-General-x4v3` ONNX to `>= 1080x1920` (portrait) / `>= 1920x1080` (landscape) and cleans accidental side borders and repost watermarks into `assets/enhanced/` while leaving all original files untouched.
-- **Anti-Overcrop Calibration**: Individually tuned profiles across all `339` static 3D wallpapers and `7` live MP4 wallpapers (`tools/profiles.py`, `tools/other_profiles.py`) calibrate `depth_intensity` (`0.28..0.62`) while preserving relative layer multipliers (`fg >= 3.25x`, `mid >= 2.02x`, `bg >= 0.72x`), keeping overscan zoom cleanly inside `1.11x..1.20x`.
+- **Coherent Multi-Mode Segmentation**: Classifies scenes into `isolated_hero`, `continuous`, and `multi_plane` compositions (`107` / `153` / `58`), using Depth-Seeded GrabCut silhouette completion and wide feathered portrait relief so dark portraits, close-ups, and standing heroes never shear across facial features.
+- **Harmonic Pull-Push Background Reconstruction**: Replaces Voronoi triangle / streak artifacts with a 7-level pull-push Gaussian pyramid harmonic fill and gradient-bounded dilation (`2px` mid-plane fringe, `5px` background rim), keeping adjacent faces, windows, and vehicles crisp during parallax shift.
+- **Vignette & OLED Repair**: Corrects dark-halo perimeter depth inversions and preserves pitch-black OLED voids cleanly without horizontal rectangle artifacts (`Depth-Anything-V2-Base` + RGB-guided edge snapping).
+- **Local AI Super-Resolution & Cleanup**: Enhances low-res and noisy inputs locally into `assets/enhanced/` (`104` total: `87` via `RealESRGAN-General-x4v3` 4x ONNX, `11` UI/repost chrome cleanup, `6` clarity enhancement), delivering `>= 1080x1920` (portrait) / `>= 1920x1080` (landscape) across all `318` static wallpapers (`213` up to QHD+ `1560x3200`) with original source files preserved intact.
+- **Anti-Overcrop & Live Video Pipeline**: Calibrates `depth_intensity` (`0.28..0.62`) and relative layer multipliers (`fg >= 3.25x`, `mid >= 2.02x`, `bg >= 0.72x`) individually per composition, while extracting and preserving `88` native H.264 `.mp4` live wallpaper loops (`75` `PREMIUM HD + LIVE READY`, `13` flagged `NEEDS BETTER SOURCE`) for Android `WallpaperService`.
 
 <div align="center">
   <img src="docs/media/depth_divider.svg" alt="" width="100%"/>
@@ -76,13 +86,13 @@ Tilting the device drives smooth spring-damped gyroscope and accelerometer physi
 
 ## Download & Installation
 
-### Option 1: Direct Android APK Download (Slim 45.8 MB Online Build)
+### Option 1: Direct Android APK Download (Slim 48.4 MB Online Build)
 
-The **45.8 MB** APK fetches wallpapers, depth maps, layers, and live MP4 assets on demand from GitHub Raw CDN and persists them into app-private disk cache (`filesDir/depth_assets_cache`) so already-viewed wallpapers also stay available offline:
+The **48.4 MB** APK (`50,704,103` bytes) streams wallpapers, depth maps, parallax layers, and live MP4 assets on demand from GitHub Raw CDN with LIFO viewport-priority loading and persistent disk cache (`filesDir/depth_assets_cache`) so viewed wallpapers also work offline:
 
 <p>
   <a href="https://github.com/ritikofficial787-cpu/Depth_Wallpaper/releases/download/v1.1.0/app-release.apk">
-    <img src="https://img.shields.io/badge/Download%20APK-Android%20v1.1.0%20(45.8%20MB)-475569?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
+    <img src="https://img.shields.io/badge/Download%20APK-Android%20v1.1.0%20(48.4%20MB)-475569?style=for-the-badge&logo=android&logoColor=white" alt="Download DEPTH Android APK"/>
   </a>
 </p>
 
@@ -116,13 +126,15 @@ python tools/process_wallpapers.py --force
 
 | Metric | Value | Notes |
 | --- | --- | --- |
-| Supported Input Files | 370 | `363` raster images (`images/`, `more_images/`, `extra_images/`, `other_images/`) + `7` looping live MP4s (`live/`) (`2` unsupported `wallcentral://` `.htm` links reported) |
-| Unique Gallery Entries | 346 | `339` 3D Parallax + `7` Live Looping MP4 (`24` exact/perceptual duplicates skipped) |
-| Full HD+ Parallax Outputs | 339 / 339 | Minimum `1080x1920` portrait / `1920x1080` landscape |
-| Local AI Depth Maps | 339 / 339 | `Depth-Anything-V2-Base` ONNX |
-| AI Super-Res Enhanced | 105 | Local `RealESRGAN-General-x4v3` 4x upscaling on low-res originals |
-| Automated Validation Pass | 339 / 339 | Verified across resolution, depth variance, and 5-angle tilt bounds (+ `7` live MP4s validated) |
-| Optimized Release APK Size | 45.8 MB | Reduced 87.7% from 371.9 MB bundled baseline (`48,066,007` bytes vs `389,955,702` bytes) |
+| Source Files Accounted | 456 | `454` audited media (`images/`, `more_images/`, `extra_images/`, `other_images/`, `live_wall/`, `live/`) + `2` unsupported `wallcentral://` `.htm` links |
+| Unique Gallery Entries | 406 | `318` 3D Parallax + `88` Live Looping MP4 (`48` exact/perceptual/HTML duplicates skipped) |
+| Full HD+ Parallax Outputs | 318 / 318 | Minimum `1080x1920` portrait / `1920x1080` landscape (`213` at QHD+ up to `1560x3200`) |
+| Local AI Depth Maps | 318 / 318 | `Depth-Anything-V2-Base` ONNX + RGB-guided refinement |
+| Enhanced Masters (`assets/enhanced/`) | 104 | `87` Real-ESRGAN `x4v3` 4x SR, `11` UI/repost chrome cleanup, `6` clarity enhancement (`214` native HD+ preserved) |
+| Quality Tier Breakdown | 312 Premium | `237` `PREMIUM HD + PARALLAX READY`, `75` `PREMIUM HD + LIVE READY`, `93` `NEEDS BETTER SOURCE`, `1` `NEEDS MANUAL REVIEW` |
+| Watermark & UI Attribution Cases | 19 | `9` repost/chrome overlays cleaned, `1` centerpiece lockscreen clock retained for manual review, `9` creator/site attributions retained |
+| Asset Integrity Pass | 406 / 406 | Zero missing/broken outputs; `318/318` static + `75/88` HD live pass full validation (`93` flagged `NEEDS BETTER SOURCE`) |
+| Optimized Release APK Size | 48.4 MB | Slim online-only release build (`50,704,103` bytes, `--mode online`) |
 
 <div align="center">
   <img src="docs/media/depth_divider.svg" alt="" width="100%"/>
@@ -135,7 +147,7 @@ lib/
   main.dart                         # App entry & dark theme configuration
   models/wallpaper_model.dart       # Manifest data models & depth profile configuration
   screens/
-    home_screen.dart                # Gallery grid, featured banner & daily wallpaper selection
+    home_screen.dart                # Searchable gallery grid, category counts, Live tab & daily refresh
     wallpaper_preview_screen.dart   # Full-screen 3D tilt preview, depth/sensitivity tuning
   widgets/
     cached_asset_image.dart         # Persistent disk-cached image widget with loading/error states
@@ -160,7 +172,9 @@ android/app/src/main/kotlin/com/example/wallpaper2/
   DepthWallpaperConfig.kt           # Persistent config & cached bitmap/video storage for Home Screen
 
 tools/
-  process_wallpapers.py             # Offline Real-ESRGAN SR, Depth Anything V2 & layer synthesis
+  process_wallpapers.py             # Offline Real-ESRGAN SR, Depth Anything V2, GrabCut & harmonic layers
+  audit_wallpaper_quality.py        # Static + live video quality report & tier verification
+  sync_pubspec_assets.py            # Toggle pubspec between slim online-only and unpushed local testing
   profiles.py                       # Curated composition & depth calibration profiles
   other_profiles.py                 # Profiles for extended images & live video wallpapers
 ```
@@ -168,8 +182,9 @@ tools/
 ## Verification Commands
 
 ```powershell
-flutter analyze lib test/widget_test.dart
+flutter analyze lib test
 flutter test test/widget_test.dart
+flutter test test/real_wallpaper_render_test.dart
 ```
 
 No backend, database, login, analytics SDK, or cloud inference API is used anywhere in the application.
